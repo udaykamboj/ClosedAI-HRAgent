@@ -21,7 +21,7 @@ from mcp_integration.config import (
     MCPServer,
     to_fastmcp_mcp_config,
 )
-from mcp_integration.exceptions import MCPTimeoutError
+from mcp_integration.exceptions import MCPReauthenticationRequiredError, MCPTimeoutError
 from mcp_integration.tool import MCPToolDefinition
 
 
@@ -32,6 +32,30 @@ MCPOAuthFactory = Callable[
     [str, MCPServer, MCPOAuthAuthCredential, AsyncKeyValue | None],
     OAuth | None,
 ]
+
+
+class RuntimeOnlyOAuth(OAuth):
+    """FastMCP OAuth restricted to non-interactive, already-authorized use.
+
+    Everything (loading/refreshing a persisted token, PKCE, DCR against
+    providers that support it) is inherited unchanged -- a still-valid
+    persisted token continues to authenticate silently exactly as with plain
+    ``OAuth``. The only thing overridden is ``redirect_handler``, the one
+    hook FastMCP calls when it has decided interactive authorization is
+    required (token missing, expired past refresh, or otherwise unusable).
+    The default implementation there opens a browser via
+    ``webbrowser.open()`` -- correct for the explicit, user-initiated OAuth
+    job (see ``runtime.server.mcp_router._JobOAuth``), but never acceptable
+    for runtime tool materialization, which can run at arbitrary times
+    (conversation startup, a background tool refresh, a "Test connection"
+    click) with no user standing by watching for a popup. This class is used
+    everywhere ``create_mcp_tools`` builds OAuth from persisted server
+    config; interactive authorization has its own, entirely separate code
+    path that never goes through here.
+    """
+
+    async def redirect_handler(self, authorization_url: str) -> None:  # noqa: ARG002
+        raise MCPReauthenticationRequiredError(self.mcp_url)
 
 # Callback invoked when an MCP server signals that its tool list changed.
 # Receives the *newly added* tool definitions; removed tools are dropped from
@@ -69,8 +93,17 @@ def _oauth_auth_from_authentication_config(
     *,
     mcp_url: str,
     mcp_oauth_token_storage: AsyncKeyValue | None = None,
+    oauth_cls: type[OAuth] = OAuth,
 ) -> OAuth | None:
-    """Build FastMCP OAuth auth from explicit SDK MCP auth metadata."""
+    """Build FastMCP OAuth auth from explicit SDK MCP auth metadata.
+
+    ``oauth_cls`` lets callers substitute a subclass with different
+    interactive-authorization behavior (see
+    ``runtime.server.mcp_oauth_store._RuntimeOnlyOAuth``) while sharing this
+    same client-metadata resolution -- the default ``OAuth``'s
+    ``redirect_handler`` opens a browser, which is correct for the explicit
+    user-driven OAuth job but never for runtime tool materialization.
+    """
     if authentication is None:
         return None
 
@@ -85,7 +118,7 @@ def _oauth_auth_from_authentication_config(
         additional_client_metadata["client_secret"] = authentication.client_secret.get_secret_value()
 
     # We must return an OAuth instance, but mcp_url is required.
-    return OAuth(
+    return oauth_cls(
         mcp_url=mcp_url,
         scopes=authentication.scopes,
         client_name=authentication.client_name or "FastMCP Client",
@@ -110,6 +143,15 @@ def _prepare_mcp_config(
         server = prepared.mcpServers.get(server_name)
         if not isinstance(server, RemoteMCPServer) or server.auth != "oauth":
             continue
+        # No caller of create_mcp_tools() may build an interactive OAuth
+        # client here by default -- RuntimeOnlyOAuth is the fallback
+        # whenever mcp_oauth_factory doesn't supply one of its own, so a
+        # stale/missing token can never make this call site open a browser.
+        # The one legitimate interactive flow (the explicit, user-initiated
+        # `/api/mcp/oauth/start` job) never goes through create_mcp_tools --
+        # it builds FastMCP's real ``OAuth`` directly. See RuntimeOnlyOAuth's
+        # docstring.
+        server_url = getattr(server_spec, "url", None) or "http://localhost"
         oauth_auth = (
             mcp_oauth_factory(
                 server_name,
@@ -120,14 +162,15 @@ def _prepare_mcp_config(
             if mcp_oauth_factory is not None
             else _oauth_auth_from_authentication_config(
                 auth.authentication,
-                mcp_url=getattr(server_spec, "url", "http://localhost"),
+                mcp_url=server_url,
                 mcp_oauth_token_storage=mcp_oauth_token_storage,
+                oauth_cls=RuntimeOnlyOAuth,
             )
         )
         if oauth_auth is not None:
             server.auth = oauth_auth
         elif mcp_oauth_token_storage is not None:
-            server.auth = OAuth(token_storage=mcp_oauth_token_storage)
+            server.auth = RuntimeOnlyOAuth(server_url, token_storage=mcp_oauth_token_storage)
 
     return prepared
 

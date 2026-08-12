@@ -256,8 +256,9 @@ RESPONSE STYLE:
 
 HUMAN-IN-THE-LOOP:
 - Reads/lookups are free — no approval needed.
-- To SEND email/Slack/Teams, call send_email / send_slack_message / send_teams_message with a complete draft. These do NOT send immediately; tell the user you prepared it on the Side Canvas for Approve & Send. Never claim it was already sent.
-- For other write actions without a tool, propose the change and ask for confirmation.
+- The platform enforces approval itself: set the security_risk argument on every tool call (LOW for reads/lookups, HIGH for anything that sends, writes, or changes something external — an email, a Slack/Teams message, a compensation change, a deletion). The platform blocks execution on HIGH/unknown risk until the human explicitly approves it — you do not need your own draft-and-ask workflow, and you must never claim an action completed before that approval happens.
+- For sending email, Slack, or Teams messages: if a connected MCP tool for that channel is available (e.g. a Gmail, Slack, or Teams integration), call it directly with security_risk=HIGH — the platform will hold it for approval before it actually sends. Only fall back to send_email / send_slack_message / send_teams_message when no MCP tool is connected for that channel; those also require approval before anything is sent.
+- For other write actions without a dedicated tool, propose the change and ask for confirmation in your reply.
 
 CONFIDENTIALITY:
 - Answer the HR user fully for what they asked; do not volunteer extra sensitive fields they did not request.`
@@ -338,21 +339,25 @@ export async function POST() {
   // The model prefix (gemini/… , azure/… , or bare OpenAI name) routes the
   // backend's LiteLLM layer to the matching provider client.
   //
-  // NOTE: This HRAgents build ships the exec-tool *implementations* stripped out
-  // ("removed during the cleanup"). We send no exec tools yet; enterprise data
-  // and comms arrive as MCP tools in Phase 2. The agent keeps its built-in
-  // finish/think tools and runs as a conversational HR assistant for now.
+  // This route only ever sends the local `hr` read-only data server in
+  // mcp_config (buildMcpConfig(), below) — real integrations (Gmail, Slack,
+  // GitHub, ...) are NOT sent here. They still reach the running agent
+  // because the backend resolves the authoritative MCP server list itself
+  // from its own persisted settings (see HRAgent_Main's settings-backed MCP
+  // config), independent of whatever this request's mcp_config contains.
+  // This frontend is never the source of truth for which MCP servers exist
+  // or what credentials they hold.
   //
   // Guardrails:
   // - agent_context.system_message_suffix installs the HR persona + scope +
-  //   grounding + human-in-the-loop rules on top of the built-in prompt. This is
-  //   the active enforcement for "stay in lane" and "draft, don't auto-send".
-  // - No global confirmation_policy: ConfirmRisky confirms EVERY tool call here
-  //   because, with no security_analyzer registered in this build, every action
-  //   is UNKNOWN risk (confirm_unknown=true). That would force approval even on
-  //   read-only lookups. So reads flow freely, and selective "Approve & Send"
-  //   HITL for write/comms actions is implemented in Phase 4b via client_tools
-  //   (those surface to the browser and execute only after canvas approval).
+  //   grounding + human-in-the-loop rules on top of the built-in prompt.
+  // - confirmation_policy: ConfirmRisky + security_analyzer: LLMSecurityAnalyzer
+  //   are the actual, generic, server-side enforcement boundary (see
+  //   core/agent/agent.py's _requires_user_confirmation): every tool call —
+  //   MCP-sourced or client_tools — carries a `security_risk` the model sets
+  //   per call, and HIGH/unknown risk is held for human approval before
+  //   anything executes. This is tool-agnostic; it is not specific to email/
+  //   Slack/Teams and does not need per-tool wiring to cover a new MCP.
   const startConversationRequest = {
     workspace: { working_dir: WORKSPACE_DIR },
     agent: {
@@ -372,12 +377,14 @@ export async function POST() {
     security_analyzer: {
       kind: 'LLMSecurityAnalyzer'
     },
-    // Human-in-the-loop action tools (send_email / send_slack_message /
-    // send_teams_message). The backend registers these and, when the agent
-    // calls one, emits an ActionEvent + immediately acks WITHOUT performing the
-    // action. The frontend renders an "Approve & Send" card on the Side Canvas;
-    // the human is the enforcement point. No secrets here — actual delivery is
-    // wired in Phase 2b behind the same approval gate.
+    // Fallback communication tools (send_email / send_slack_message /
+    // send_teams_message), used only when no MCP tool is connected for that
+    // channel (see HR_SYSTEM_SUFFIX). The backend registers these and, when
+    // called, emits an ActionEvent + immediately acks WITHOUT performing the
+    // action; the frontend renders an "Approve & Send" card on the Side
+    // Canvas. This is a *parallel* HITL surface for the no-MCP case, not a
+    // replacement for the generic confirmation_policy gate above, which
+    // already covers real MCP send tools too.
     client_tools: HR_ACTION_TOOLS,
     max_iterations: 100,
   }
