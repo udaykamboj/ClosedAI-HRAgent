@@ -1,0 +1,18 @@
+{
+  "redirect_uri": "http://localhost:8765/callback",
+
+  "providers": {
+    "google": {
+      "client_id": "713688159938-akf7a948akt73bg0bunssaa7jb1nj8ej.apps.googleusercontent.com",
+      "client_secret": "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"
+    },
+    "slack": {
+      "client_id": "11789628313603.11795884996594",
+      "client_secret": "fc88b3217932f8dffced04c0bf6b139e"
+    },
+    "github": {
+      "client_id": "Ov23li5bqMjfeTS6YwJX",
+      "client_secret": "a9c127c069f1efc6bd2cf925a73fe7a070a910f6"
+    }
+  }
+}
