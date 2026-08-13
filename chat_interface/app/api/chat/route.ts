@@ -341,12 +341,24 @@ export async function POST() {
   //
   // This route only ever sends the local `hr` read-only data server in
   // mcp_config (buildMcpConfig(), below) — real integrations (Gmail, Slack,
-  // GitHub, ...) are NOT sent here. They still reach the running agent
-  // because the backend resolves the authoritative MCP server list itself
-  // from its own persisted settings (see HRAgent_Main's settings-backed MCP
-  // config), independent of whatever this request's mcp_config contains.
-  // This frontend is never the source of truth for which MCP servers exist
-  // or what credentials they hold.
+  // GitHub, ...) are NOT sent here, and this request never sets
+  // agent_context.registered_marketplaces either. They still reach the
+  // running agent because LocalConversation._ensure_plugins_loaded() merges
+  // in every *installed* plugin's raw .mcp.json template as an "ambient"
+  // plugin on first run() (core/conversation/impl/local_conversation.py,
+  // "Ambient plugins") -- independent of this request's mcp_config, and
+  // independent of the backend settings store too. The actual OAuth
+  // credentials for those servers are resolved separately and correctly:
+  // MCPSettingsOAuthTokenStore looks them up from the backend's persisted
+  // settings by matching server URL at connection time (see
+  // HRAgent_Main/runtime/server/mcp_oauth_store.py), not from whatever this
+  // ambient-merged mcp_config structurally contains. So server *credentials*
+  // are authoritatively backend-settings-sourced (correct), but server
+  // *shape* (url/transport/tool_permissions) comes from the on-disk
+  // installed-plugin template, not from settings -- a user's "Edit
+  // configuration" customization to tool_permissions would NOT be picked up
+  // by this ambient path. This frontend is never the source of truth for
+  // either.
   //
   // Guardrails:
   // - agent_context.system_message_suffix installs the HR persona + scope +

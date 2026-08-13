@@ -39,6 +39,7 @@ from mcp_integration import create_mcp_tools
 from mcp_integration.client import MCPClient
 from mcp_integration.config import (
     MCPAuthCredential,
+    MCPOAuthAuthCredential,
     MCPOAuthState,
     MCPOAuthStateResponse,
     MCPServer,
@@ -353,6 +354,30 @@ def _probe_mcp_server(
 
     mcp_config = request.to_mcp_config(cipher=cipher)
 
+    # If the caller passed an already-completed OAuth session (the normal
+    # case for "Test connection" on an existing, configured server -- see
+    # McpConnection.config on the frontend), seed an ephemeral in-memory
+    # token store from it so the probe actually authenticates with that
+    # session instead of starting from a blank client and attempting dynamic
+    # client registration -- which 404s for any provider that doesn't
+    # support DCR (Google, GitHub, ...) even though a perfectly good saved
+    # session exists. Nothing here is persisted; the store is thrown away
+    # when the probe returns. Servers with no oauth2 auth, or with oauth2
+    # auth but no state yet (a brand-new candidate config), get no seeded
+    # store and fall through to RuntimeOnlyOAuth's default in-memory store --
+    # which still cannot open a browser (see mcp_integration.utils), so a
+    # server that genuinely has no session just fails fast and clean here,
+    # exactly as it should for a non-interactive probe endpoint.
+    # Read from the post-decryption `mcp_config` (not `request.resolved_server`,
+    # which is still ciphertext at this point) -- seeding the token store with
+    # an encrypted access_token would make every real request to the MCP
+    # server carry a bearer token that is literally ciphertext, not a usable
+    # credential.
+    mcp_oauth_token_storage = None
+    server_auth = mcp_config[request.name].auth
+    if isinstance(server_auth, MCPOAuthAuthCredential) and server_auth.state is not None:
+        mcp_oauth_token_storage = InMemoryMCPOAuthTokenStore(state=server_auth.state)
+
     try:
         # ``create_mcp_tools`` returns a client that owns a background loop
         # and a (possibly long-lived) subprocess. Use the context-manager
@@ -360,6 +385,7 @@ def _probe_mcp_server(
         with create_mcp_tools(
             mcp_config,
             timeout=request.timeout,
+            mcp_oauth_token_storage=mcp_oauth_token_storage,
         ) as client:
             tools = [MCPTestToolInfo(name=t.name, description=t.description) for t in client.tools]
             tool_result: MCPToolCallResult | None = None
@@ -803,19 +829,30 @@ async def _run_oauth_job(
         if tool_call is not None and tool_call.name in [t.name for t in tools]:
             verified = False
             try:
-                async with AsyncMCPClient(decrypted.url, auth=job_oauth, timeout=330.0) as verify_client:
-                    # See above: an OAuth failure inside the background
-                    # session task (e.g. a provider rejecting DCR) can leave
-                    # this hanging instead of raising. Bound it so a
-                    # provider-side failure reports promptly instead of
-                    # hanging.
-                    await asyncio.wait_for(
-                        verify_client.call_tool_mcp(
-                            name=tool_call.name, arguments=tool_call.arguments
-                        ),
-                        timeout=60.0,
-                    )
-                    verified = True
+                # Unlike the first connection above, this one already holds a
+                # token from job_oauth's completed handshake -- it never
+                # prompts a human, so it does not need (and must not reuse)
+                # the 330s human-consent budget from line ~808. Bound the
+                # whole verify step, including this connection's own
+                # `initialize`, at 45s: observed in practice (Google's MCP
+                # endpoint) as an authenticated call hanging indefinitely
+                # rather than erroring, so without an outer bound here a
+                # doomed job silently eats up to 5.5 minutes before its
+                # inner 60s call timeout below ever gets a chance to fire.
+                async with asyncio.timeout(45.0):
+                    async with AsyncMCPClient(decrypted.url, auth=job_oauth, timeout=45.0) as verify_client:
+                        # See above: an OAuth failure inside the background
+                        # session task (e.g. a provider rejecting DCR) can leave
+                        # this hanging instead of raising. Bound it so a
+                        # provider-side failure reports promptly instead of
+                        # hanging.
+                        await asyncio.wait_for(
+                            verify_client.call_tool_mcp(
+                                name=tool_call.name, arguments=tool_call.arguments
+                            ),
+                            timeout=45.0,
+                        )
+                        verified = True
             except Exception:
                 if not verified:
                     raise
