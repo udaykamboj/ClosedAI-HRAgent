@@ -1018,8 +1018,18 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                 "Responses stream finished without a completed response"
             )
         if not isinstance(completed_response, ResponseCompletedEvent):
+            # ResponseFailedEvent/ResponseIncompleteEvent carry the provider's
+            # actual failure reason on `.response.error` -- surface it instead
+            # of just the event's Python type, or a real failure (bad request,
+            # content filter, capacity) looks identical to any other
+            # unexpected-shape bug and is impossible to diagnose from the
+            # error alone.
+            provider_error = getattr(
+                getattr(completed_response, "response", None), "error", None
+            )
             raise LLMNoResponseError(
                 f"Unexpected completed event: {type(completed_response)}"
+                f"{f' -- provider error: {provider_error}' if provider_error else ''}"
             )
 
         completed_resp = completed_response.response
