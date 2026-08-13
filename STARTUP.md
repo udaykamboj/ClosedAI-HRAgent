@@ -2,14 +2,15 @@
 
 How to boot the whole system on Windows (PowerShell). There are **two long‑running
 processes**: the Python **backend** (HRAgents agent server) and the Next.js
-**frontend** (chat UI). The HR data tools (`hr-mcp`) start **automatically** as a
+**frontend** (HR Copilot UI). The HR data tools (`hr-mcp`) start **automatically** as a
 subprocess of the backend — you don't launch them yourself.
 
 ```
-ai-test-env/
+ClosedAI/
 ├─ HRAgent_Main/     ← backend (FastAPI agent server) — Terminal 1
-├─ chat_interface/   ← frontend (Next.js UI)          — Terminal 2
-└─ hr_mcp/           ← HR data tools (auto-spawned by the backend)
+├─ frontend/         ← frontend (Next.js UI)          — Terminal 2
+├─ hr_mcp/           ← HR data tools (auto-spawned by the backend)
+└─ chat_interface/   ← previous UI (kept for reference; not used at runtime)
 ```
 
 ---
@@ -21,7 +22,7 @@ Run these once. If you've already used the app, skip to **Daily boot-up**.
 1. **Backend Python environment** (needs [`uv`](https://docs.astral.sh/uv/) and Python 3.13):
 
    ```powershell
-   cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ai-test-env\HRAgent_Main"
+   cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ClosedAI\HRAgent_Main"
    uv sync
    ```
 
@@ -31,11 +32,11 @@ Run these once. If you've already used the app, skip to **Daily boot-up**.
 2. **Frontend Node dependencies** (needs Node 18+):
 
    ```powershell
-   cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ai-test-env\chat_interface"
+   cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ClosedAI\frontend"
    npm install
    ```
 
-3. **Frontend environment file** — `chat_interface\.env.local` is configured for **TokenRouter**:
+3. **Frontend environment file** — `frontend\.env.local` is configured for **TokenRouter**:
 
    ```
    LLM_PROVIDER=tokenrouter
@@ -54,7 +55,7 @@ Open **two** PowerShell terminals.
 ### Terminal 1 — Backend (start this first)
 
 ```powershell
-cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ai-test-env\HRAgent_Main"
+cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ClosedAI\HRAgent_Main"
 .\start_server.ps1
 ```
 
@@ -66,7 +67,7 @@ Wait until you see: `Uvicorn running on http://127.0.0.1:8001`.
 ### Terminal 2 — Frontend
 
 ```powershell
-cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ai-test-env\chat_interface"
+cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ClosedAI\frontend"
 npm run dev
 ```
 
@@ -74,7 +75,8 @@ Wait until you see: `Ready` and `Local: http://localhost:3000`.
 
 ### Open the app
 
-Go to **<http://localhost:3000>** in your browser. Start a new chat and try:
+Go to **<http://localhost:3000>** in your browser (Intake is the default home).
+Use **New task** (or open **<http://localhost:3000/chat>**) and try:
 
 - `What is Sarah Chen's PTO balance?` → PTO card appears in the Side Canvas.
 - `Show me Marcus Johnson's org chart` → org-chart module.
@@ -124,7 +126,7 @@ the processes.
 Verifies the backend + agent + tools without the browser (needs both servers up):
 
 ```powershell
-cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ai-test-env\chat_interface"
+cd "C:\Users\ishaa\OneDrive - UW\Academic\Coding\ClosedAI\frontend"
 node scripts/hr-test.mjs "What is Sarah Chen's PTO balance?"
 ```
 
@@ -132,7 +134,7 @@ You should see `ACTION → pto_balance`, `OBSERVATION ←`, and a grounded `FINA
 
 ## Switching LLM provider (TokenRouter → Groq / OpenAI / Azure)
 
-No code changes — edit `chat_interface\.env.local`, then restart the frontend:
+No code changes — edit `frontend\.env.local`, then restart the frontend:
 
 - **TokenRouter:** `LLM_PROVIDER=tokenrouter`, set `TOKENROUTER_API_KEY`, `TOKENROUTER_BASE_URL` (default `https://api.tokenrouter.com/v1`), `TOKENROUTER_MODEL` (default `moonshotai/kimi-k3-free`).
 - **Groq:** `LLM_PROVIDER=groq`, set `GROQ_API_KEY=gsk-...` (model `GROQ_MODEL`, default `llama-3.3-70b-versatile`).
@@ -159,4 +161,3 @@ The Azure OpenAI key for Foundry lives in the **`group-1` Key Vault** (resource 
 - Secret `Group1OpenAIEndPoint` → `https://sharedfoundry.services.ai.azure.com/openai/v1/responses`
   (strip the trailing `/responses` for `OPENAI_BASE_URL`).
 - Endpoint auth accepts both `api-key:` and `Authorization: Bearer` headers.
-

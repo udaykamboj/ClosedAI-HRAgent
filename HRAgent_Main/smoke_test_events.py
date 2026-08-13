@@ -14,7 +14,7 @@ import websockets
 BASE = os.environ.get("HR_BASE", "http://127.0.0.1:8001")
 WS_BASE = os.environ.get("HR_WS_BASE", "ws://127.0.0.1:8001")
 
-ENV_LOCAL = Path(__file__).resolve().parent.parent / "chat_interface" / ".env.local"
+ENV_LOCAL = Path(__file__).resolve().parent.parent / "frontend" / ".env.local"
 ENV = {}
 if ENV_LOCAL.exists():
     for line in ENV_LOCAL.read_text().splitlines():

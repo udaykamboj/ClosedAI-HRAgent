@@ -1,6 +1,6 @@
 """hr-mcp: read-only HR data tools exposed over MCP (stdio).
 
-The HRAgents backend launches this as a subprocess (see chat_interface's
+The HRAgents backend launches this as a subprocess (see frontend's
 app/api/chat/route.ts -> agent.mcp_config) and exposes each function below to
 the agent as a tool. Every tool is READ-ONLY by design: this server never sends
 messages, mutates records, or takes irreversible actions. Action/"send" tools
