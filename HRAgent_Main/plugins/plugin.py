@@ -202,6 +202,22 @@ class Plugin(BaseModel):
                 logger.warning(
                     f"Plugin MCP server '{server_name}' overrides existing server"
                 )
+        # Backfill each server's `description` from the owning plugin's
+        # manifest description when the server itself doesn't declare one
+        # (individual .mcp.json entries typically don't -- only the plugin
+        # manifest does). This is the only per-server description available
+        # to a lazily-activatable MCP catalog (see ActivateIntegrationTool),
+        # which needs *some* human-readable hint to route on, not just a
+        # bare server name.
+        if self.manifest.description:
+            plugin_servers = {
+                name: (
+                    server.model_copy(update={"description": self.manifest.description})
+                    if server.description is None
+                    else server
+                )
+                for name, server in plugin_servers.items()
+            }
         return {**existing_servers, **plugin_servers}
 
     @classmethod

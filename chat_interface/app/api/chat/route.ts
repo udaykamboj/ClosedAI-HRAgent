@@ -35,9 +35,17 @@ function backendHeaders(extra?: Record<string, string>): Record<string, string> 
 // the agent without HR tools.
 const HR_MCP_ENABLED = (process.env.HR_MCP_ENABLED ?? 'true').toLowerCase() !== 'false'
 const REPO_ROOT = path.resolve(process.cwd(), '..')
+// venv layout differs by platform: Windows puts the interpreter under
+// Scripts\python.exe, everything else under bin/python. Without this,
+// HR_MCP_PYTHON silently resolves to a nonexistent path on macOS/Linux and
+// buildMcpConfig() falls back to running with no HR tools at all -- no
+// error, just a plain conversational agent with none of the HR data tools
+// the system prompt promises.
 const HR_MCP_PYTHON =
   process.env.HR_MCP_PYTHON ||
-  path.join(REPO_ROOT, 'HRAgent_Main', '.venv', 'Scripts', 'python.exe')
+  (process.platform === 'win32'
+    ? path.join(REPO_ROOT, 'HRAgent_Main', '.venv', 'Scripts', 'python.exe')
+    : path.join(REPO_ROOT, 'HRAgent_Main', '.venv', 'bin', 'python'))
 const HR_MCP_DIR = process.env.HR_MCP_DIR || path.join(REPO_ROOT, 'hr_mcp')
 const HR_MCP_SERVER = process.env.HR_MCP_SERVER || path.join(HR_MCP_DIR, 'server.py')
 const HR_MCP_DATA_BACKEND = process.env.HR_MCP_DATA_BACKEND || 'mock'

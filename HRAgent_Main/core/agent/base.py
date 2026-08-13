@@ -36,7 +36,7 @@ from tools import (
     ToolDefinition,
     resolve_tool,
 )
-from tools.builtins import InvokeSkillTool
+from tools.builtins import ActivateIntegrationTool, InvokeSkillTool
 from tools.builtins.vision_inspect import (
     VisionInspectTool,
     has_vision_profile_available,
@@ -581,6 +581,18 @@ class AgentBase(DiscriminatedUnionMixin, ABC):
             logger.debug(
                 "Auto-attached %s (vision profile available for non-vision model)",
                 VisionInspectTool.__name__,
+            )
+        # Auto-attach `ActivateIntegrationTool` iff any MCP servers are
+        # configured. Their tools are no longer eagerly connected/registered
+        # here (see LocalConversation._ensure_agent_ready) -- this tool is
+        # the model's only way to request a given one on demand, so it must
+        # be present whenever there's anything to activate.
+        if self.mcp_config and ActivateIntegrationTool.__name__ not in default_tool_names:
+            default_tool_names.append(ActivateIntegrationTool.__name__)
+            logger.debug(
+                "Auto-attached %s (%d MCP server(s) configured)",
+                ActivateIntegrationTool.__name__,
+                len(self.mcp_config),
             )
 
         for tool_name in default_tool_names:
