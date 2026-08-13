@@ -149,6 +149,21 @@ class ConversationState(HRAgentsModel):
         ),
     )
 
+    activated_mcp_servers: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Names of MCP servers (from `agent.mcp_config`) explicitly "
+            "activated via the `activate_integration` tool -- i.e. actually "
+            "connected-to and materialized as callable tools, as opposed to "
+            "merely configured/installed. Parallel to `invoked_skills`: "
+            "installed MCP servers are not eagerly connected at conversation "
+            "start (their full tool catalogs can be large), so this tracks "
+            "which ones a given conversation actually opted into, both to "
+            "avoid re-activating the same server twice and to restore the "
+            "same set of active tools on conversation resume."
+        ),
+    )
+
     # Hook-blocked actions: action_id -> blocking reason
     blocked_actions: dict[str, str] = Field(
         default_factory=dict,

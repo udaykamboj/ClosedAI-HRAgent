@@ -61,7 +61,7 @@ from models.llm.llm_registry import LLMRegistry
 from runtime.telemetry.logger import get_logger
 from plugins.marketplace import MarketplaceRegistry
 from mcp_integration.config import MCPServer, coerce_mcp_config, dump_mcp_config
-from mcp_integration.exceptions import MCPError
+from mcp_integration.exceptions import MCPError, MCPReauthenticationRequiredError
 from mcp_integration.utils import (
     DefaultMCPToolProvider,
     MCPToolProvider,
@@ -296,6 +296,16 @@ class LocalConversation(BaseConversation):
         self._agent_ready = False  # Agent initialized lazily after plugins loaded
         self._subscription_disabled_condenser = None
         self._mcp_tool_provider = mcp_tool_provider or DefaultMCPToolProvider()
+        # Non-persisted (process-local) cache of which tool names came from
+        # which activated MCP server -- see activate_mcp_server. Persisted
+        # state only needs *which servers* were activated
+        # (state.activated_mcp_servers); this in-memory index just avoids
+        # re-deriving "already active" tool names within the same process.
+        self._activated_mcp_server_tool_names: dict[str, list[str]] = {}
+        # Populated by _ensure_plugins_loaded(): names of MCP servers added
+        # by ambient (installed-plugin) merging rather than explicit
+        # request. Empty until plugins are loaded.
+        self._lazy_mcp_server_names: set[str] = set()
 
         # Create-or-resume: factory inspects BASE_STATE to decide
         desired_id = conversation_id or uuid.uuid4()
@@ -980,6 +990,19 @@ class LocalConversation(BaseConversation):
 
             logger.info(f"Loaded {len(plugins_to_load)} plugin(s) via Conversation")
 
+        # Servers present before ambient merging -- i.e. explicitly requested
+        # (either directly in agent.mcp_config or via an explicitly-attached
+        # plugin above), as opposed to ambiently picked up below from every
+        # *installed* plugin regardless of relevance. Explicit servers are
+        # typically few and small (e.g. the local `hr` data server) and stay
+        # eagerly connected for zero-latency first-turn use; ambient ones are
+        # large in aggregate (a single verbose installed MCP server's tool
+        # catalog alone can exceed a full context window -- see
+        # ActivateIntegrationTool) and are activated lazily on demand
+        # instead. The diff against the final merged_mcp, computed after the
+        # ambient loop below, is exactly the "ambient-only" set.
+        explicit_mcp_names = set(merged_mcp.keys())
+
         # Ambient plugins: enabled installed plugins plus local user/project
         # plugins, mirroring how installed/local skills already auto-load. These
         # are additive to the explicit plugins above, de-duplicated by plugin
@@ -1103,6 +1126,11 @@ class LocalConversation(BaseConversation):
             )
             merged_mcp = coerce_mcp_config(expanded_mcp["mcpServers"])
             logger.debug("Expanded MCP config variables")
+
+        # Everything added by ambient (installed/local) plugins, not present
+        # in the explicit set captured above -- these are lazily activated
+        # via ActivateIntegrationTool rather than eagerly connected below.
+        self._lazy_mcp_server_names = set(merged_mcp.keys()) - explicit_mcp_names
 
         # Update agent with merged content only if something changed.
         # Skip update otherwise to avoid unnecessary agent state mutations.
@@ -1273,12 +1301,155 @@ class LocalConversation(BaseConversation):
         return list(client.tools)
 
     def _runtime_mcp_tools_for_agent(self) -> list[ToolDefinition]:
+        """Eagerly connect only the *explicit* MCP servers for this conversation.
+
+        Ambient (installed-plugin) servers are deliberately excluded here --
+        see ``_lazy_mcp_server_names`` and ``activate_mcp_server``. They stay
+        configured (still in ``agent.mcp_config``, still get correct
+        credentials, still show up in the ``activate_integration`` catalog)
+        but are not connected-to/fetched until a conversation actually asks
+        for them.
+        """
         if not self.agent.supports_HRAgent_tools or not self.agent.mcp_config:
             return []
-        return self._runtime_mcp_tools(
-            self.agent.mcp_config,
+        eager_config = {
+            name: server
+            for name, server in self.agent.mcp_config.items()
+            if name not in self._lazy_mcp_server_names
+        }
+        if not eager_config:
+            return []
+        tools = self._runtime_mcp_tools(
+            eager_config,
             on_tools_changed=self.agent._on_mcp_tools_changed,
         )
+        # Best-effort per-server bookkeeping so a redundant
+        # `activate_integration("hr")` call resolves to real tool names
+        # instead of an empty (but harmless) list. Names aren't tagged with
+        # their owning server on the ToolDefinition itself, so this can only
+        # attribute correctly when exactly one eager server is configured
+        # (overwhelmingly the common case -- one small local server); with
+        # more than one, tools are still fully registered and usable, this
+        # bookkeeping is just informational for activate_mcp_server's
+        # already-active response.
+        if len(eager_config) == 1:
+            (only_name,) = eager_config.keys()
+            self._activated_mcp_server_tool_names[only_name] = [t.name for t in tools]
+        return tools
+
+    def activate_mcp_server(self, name: str) -> tuple[list[str], str | None]:
+        """Connect one configured-but-not-yet-active MCP server and register its tools.
+
+        Called by ``ActivateIntegrationTool`` (and internally, on resume, to
+        restore whatever a conversation had already activated). Installed MCP
+        servers are *configured* (present in ``agent.mcp_config``, merged from
+        both explicit config and ambient plugins) but not eagerly connected --
+        see ``_ensure_agent_ready``, which registers this activation tool
+        instead of calling ``_runtime_mcp_tools_for_agent`` for the whole set.
+        This keeps a large installed catalog from being fetched into every
+        conversation's context regardless of relevance.
+
+        Returns ``(tool_names, error)``: on success, the names of tools just
+        registered and ``None``; on failure (unknown name, unreachable
+        server, missing/expired OAuth session), an empty list and a clear,
+        user-facing error string. Never raises, never opens a browser --
+        reuses the same ``RuntimeOnlyOAuth`` path as every other runtime MCP
+        connection (see ``mcp_integration.utils._prepare_mcp_config``), so an
+        unauthenticated server fails with a structured message pointing at
+        MCP Settings rather than a popup.
+        """
+        server = self.agent.mcp_config.get(name)
+        if server is None:
+            available = sorted(self.agent.mcp_config.keys())
+            return [], (
+                f"Unknown integration '{name}'. Installed integrations: "
+                f"{', '.join(available) if available else '<none>'}."
+            )
+
+        if (
+            name in self._state.activated_mcp_servers
+            or name not in self._lazy_mcp_server_names
+        ):
+            # Either already lazily activated, or never was lazy in the
+            # first place (an explicit/eager server, e.g. the local `hr`
+            # data server -- already connected during _ensure_agent_ready,
+            # so there's nothing to do here beyond confirming it's ready).
+            return self._activated_mcp_server_tool_names.get(name, []), None
+
+        try:
+            client = self._mcp_tool_provider.create_tools(
+                {name: server},
+                _RUNTIME_MCP_TIMEOUT_SECS,
+                on_tools_changed=self.agent._on_mcp_tools_changed,
+            )
+        except MCPReauthenticationRequiredError:
+            return [], (
+                f"Integration '{name}' needs re-authentication -- its OAuth "
+                "session is missing, expired, or invalid. Reconnect it from "
+                "MCP Settings before it can be used."
+            )
+        except (MCPError, ConnectionError, OSError, httpx.HTTPError) as exc:
+            logger.warning(
+                "Failed to activate MCP server '%s': %s", name, exc, exc_info=True
+            )
+            return [], (
+                f"Integration '{name}' is configured but not reachable right "
+                f"now ({exc}). Use /api/mcp/test or MCP Settings to diagnose."
+            )
+
+        tools = list(client.tools)
+        if not tools:
+            return [], f"Integration '{name}' connected but exposes no tools."
+
+        try:
+            self.agent.add_runtime_tools(tools)
+        except ValueError as exc:
+            # Name collision against something already registered (e.g. a
+            # client tool, or another server's tool with the same name).
+            # The connection succeeded, so don't leave it dangling -- close
+            # it and report clearly rather than crashing the tool call.
+            self._close_runtime_tools(tools)
+            return [], f"Integration '{name}' could not be activated: {exc}"
+        tool_names = [t.name for t in tools]
+        self._activated_mcp_server_tool_names[name] = tool_names
+        if name not in self._state.activated_mcp_servers:
+            self._state.activated_mcp_servers.append(name)
+        return tool_names, None
+
+    def _restore_activated_mcp_servers(self) -> None:
+        """Re-activate MCP servers a resumed conversation had already opted into.
+
+        ``activated_mcp_servers`` persists which servers were actually
+        connected (not merely configured) before a restart/resume -- without
+        this, a resumed conversation would silently lose access to tools the
+        model (and any persisted tool-call history) already depends on,
+        while still re-fetching only what was actually in use rather than
+        the full installed catalog.
+        """
+        for name in list(self._state.activated_mcp_servers):
+            if name not in self.agent.mcp_config:
+                continue  # server was uninstalled/renamed since activation
+            try:
+                _, error = self.activate_mcp_server(name)
+            except Exception:
+                # Restoring one server must never abort conversation resume
+                # for the rest -- activate_mcp_server already handles the
+                # expected MCP/connection error types itself; this is a
+                # last-resort net for anything else (e.g. a duplicate-name
+                # collision against a tool registered some other way).
+                logger.warning(
+                    "Unexpected error restoring MCP server '%s' on resume",
+                    name,
+                    exc_info=True,
+                )
+                continue
+            if error:
+                logger.warning(
+                    "Could not restore previously-activated MCP server '%s' "
+                    "on resume: %s",
+                    name,
+                    error,
+                )
 
     def _runtime_skill_tools_for_agent(self) -> list[ToolDefinition]:
         agent_context = self.agent.agent_context
@@ -1444,6 +1615,12 @@ class LocalConversation(BaseConversation):
                     self.agent._initialize(self._state)
                     runtime_mcp_tools = self._runtime_mcp_tools_for_agent()
                     self.agent.add_runtime_tools(runtime_mcp_tools)
+                    # Resuming a conversation that had already activated some
+                    # ambient MCP servers (see activate_mcp_server): restore
+                    # just those, not the full installed catalog, so tools
+                    # the model (and any persisted tool-call history) already
+                    # depends on don't silently disappear across a restart.
+                    self._restore_activated_mcp_servers()
 
                 self.agent.init_state(
                     self._state,

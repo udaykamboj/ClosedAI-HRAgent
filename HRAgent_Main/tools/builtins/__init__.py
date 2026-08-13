@@ -5,6 +5,12 @@ These are built in and are *required* for the agent to work.
 For tools that require interacting with the environment, add them to `HRAgent-tools`.
 """
 
+from tools.builtins.activate_integration import (
+    ActivateIntegrationAction,
+    ActivateIntegrationExecutor,
+    ActivateIntegrationObservation,
+    ActivateIntegrationTool,
+)
 from tools.builtins.finish import (
     FinishAction,
     FinishExecutor,
@@ -50,11 +56,16 @@ BUILT_IN_TOOL_CLASSES = {
     InvokeSkillTool.__name__: InvokeSkillTool,
     SwitchLLMTool.__name__: SwitchLLMTool,
     VisionInspectTool.__name__: VisionInspectTool,
+    ActivateIntegrationTool.__name__: ActivateIntegrationTool,
 }
 
 __all__ = [
     "BUILT_IN_TOOLS",
     "BUILT_IN_TOOL_CLASSES",
+    "ActivateIntegrationTool",
+    "ActivateIntegrationAction",
+    "ActivateIntegrationObservation",
+    "ActivateIntegrationExecutor",
     "FinishTool",
     "FinishAction",
     "FinishObservation",
