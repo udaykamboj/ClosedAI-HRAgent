@@ -95,7 +95,24 @@ export function ChatConversation() {
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
-                      p: ({ node, ...props }) => <p className="mb-3 last:mb-0" {...props} />,
+                      p: ({ node, ...props }) => {
+                        // remark can place a code fence's `code` node inside a
+                        // `paragraph` node whenever it isn't cleanly separated by a
+                        // blank line from surrounding text (common in LLM output).
+                        // The code renderer below emits block-level <div>/<pre>
+                        // markup, so wrapping *any* mix containing it in <p> is
+                        // invalid HTML (React then throws hydration errors, and the
+                        // genuinely broken case has real text as a sibling, not just
+                        // the code alone -- so "sole child" doesn't catch it). A
+                        // <div> with the same classes renders identically for plain
+                        // paragraphs and inline `code` spans, and is safe to nest
+                        // block content inside for the rest.
+                        const hasCodeChild = (node?.children ?? []).some(
+                          (child: any) => child.type === "element" && child.tagName === "code",
+                        )
+                        const Tag = hasCodeChild ? "div" : "p"
+                        return <Tag className="mb-3 last:mb-0" {...props} />
+                      },
                       ul: ({ node, ...props }) => <ul className="list-disc pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
                       ol: ({ node, ...props }) => <ol className="list-decimal pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
                       li: ({ node, ...props }) => <li className="marker:text-neutral-600" {...props} />,
