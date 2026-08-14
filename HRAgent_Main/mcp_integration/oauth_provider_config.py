@@ -88,7 +88,13 @@ def oauth_providers_config_path() -> Path:
         return Path(override)
     env_dir = os.environ.get("OH_PERSISTENCE_DIR")
     base = Path(env_dir) if env_dir else Path.home() / ".HRAgent"
-    return base / "oauth_providers.json"
+    user_path = base / "oauth_providers.json"
+    if user_path.exists():
+        return user_path
+    repo_path = Path(__file__).resolve().parent.parent / "config" / "oauth_providers.json"
+    if repo_path.exists():
+        return repo_path
+    return user_path
 
 
 # Re-read whenever the file's mtime changes, so editing it takes effect
