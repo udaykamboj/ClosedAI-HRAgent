@@ -246,10 +246,17 @@ def stamp_absolute_token_expiry(token_dict: Mapping[str, Any]) -> dict[str, Any]
 
 
 def resolve_relative_token_expiry(token_dict: dict[str, Any]) -> dict[str, Any]:
-    """Rewrite a stamped absolute expiry back into a true relative ``expires_in``."""
+    """Rewrite a stamped absolute expiry back into a true relative ``expires_in``.
+
+    FastMCP's ``OAuthToken.expires_in`` is a strict ``int`` -- Pydantic v2
+    rejects a float with a fractional part outright (``int_from_float``)
+    rather than truncating it. ``int(...)`` here (never negative, floor
+    rounding) keeps the value a fraction of a second conservative, which is
+    harmless for an expiry countdown.
+    """
     absolute_expires_at = token_dict.pop(TOKEN_PERSISTED_EXPIRES_AT_KEY, None)
     if isinstance(absolute_expires_at, (int, float)):
-        token_dict["expires_in"] = max(0.0, absolute_expires_at - time.time())
+        token_dict["expires_in"] = max(0, int(absolute_expires_at - time.time()))
     return token_dict
 
 

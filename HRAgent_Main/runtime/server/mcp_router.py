@@ -829,28 +829,29 @@ async def _run_oauth_job(
         if tool_call is not None and tool_call.name in [t.name for t in tools]:
             verified = False
             try:
-                # Unlike the first connection above, this one already holds a
-                # token from job_oauth's completed handshake -- it never
-                # prompts a human, so it does not need (and must not reuse)
-                # the 330s human-consent budget from line ~808. Bound the
-                # whole verify step, including this connection's own
-                # `initialize`, at 45s: observed in practice (Google's MCP
-                # endpoint) as an authenticated call hanging indefinitely
-                # rather than erroring, so without an outer bound here a
-                # doomed job silently eats up to 5.5 minutes before its
-                # inner 60s call timeout below ever gets a chance to fire.
-                async with asyncio.timeout(45.0):
-                    async with AsyncMCPClient(decrypted.url, auth=job_oauth, timeout=45.0) as verify_client:
-                        # See above: an OAuth failure inside the background
-                        # session task (e.g. a provider rejecting DCR) can leave
-                        # this hanging instead of raising. Bound it so a
-                        # provider-side failure reports promptly instead of
-                        # hanging.
+                # This connection may or may not already hold a valid token:
+                # for providers that gate individual tool calls rather than
+                # `tools/list` (see the comment above -- Gmail included),
+                # THIS is the connection whose `initialize` first triggers
+                # the 401 challenge, so it can just as well need the human to
+                # complete a fresh login/consent screen as the first
+                # connection above did. Bound it at the same 330s
+                # human-consent budget rather than a short one, which would
+                # cut off a real, in-progress login. An already-authenticated
+                # retry still completes almost immediately under this bound;
+                # it does not have to be tight to keep that case fast.
+                async with asyncio.timeout(330.0):
+                    async with AsyncMCPClient(decrypted.url, auth=job_oauth, timeout=330.0) as verify_client:
+                        # The 401 challenge for a tool-call-gated provider
+                        # (Gmail included) fires from *this* call, not from
+                        # `verify_client`'s `initialize` above -- so this
+                        # inner wait is what actually needs the full
+                        # human-consent budget, not just the outer one.
                         await asyncio.wait_for(
                             verify_client.call_tool_mcp(
                                 name=tool_call.name, arguments=tool_call.arguments
                             ),
-                            timeout=45.0,
+                            timeout=330.0,
                         )
                         verified = True
             except Exception:

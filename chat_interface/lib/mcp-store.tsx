@@ -301,7 +301,13 @@ function applySetupContext(
       ? refsFromTemplate(template).filter((n) => !secrets.has(n) && !optionalVars.has(n))
       : []
     const setupNeeded = missing.length > 0 || c.setupNeeded
-    return { ...c, setupNeeded, missingSecrets: missing, connected: !setupNeeded && c.connected }
+    return {
+      ...c,
+      setupNeeded,
+      missingSecrets: missing,
+      connected: !setupNeeded && c.connected,
+      verifyToolCall: lib?.setup?.auth?.verify_tool_call,
+    }
   })
 }
 

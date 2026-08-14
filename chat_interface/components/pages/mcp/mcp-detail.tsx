@@ -648,7 +648,13 @@ function AuthSection({
     }
     setOauthBusy(true)
     try {
-      const jobId = await startOAuth(spec)
+      // Force a real tool call when the template requires one (e.g. Gmail) --
+      // otherwise a provider that only gates individual tool calls, not
+      // tools/list, reports the job "succeeded" without ever obtaining a
+      // token. See SetupAuthConfig.verify_tool_call / mcp-setup-dialog.tsx,
+      // which already does this for first-time setup; Re-authorize on an
+      // already-installed server was missing the same call.
+      const jobId = await startOAuth(spec, { verifyToolCall: conn.verifyToolCall })
       if (jobId) await completeOAuth(jobId, (state) => persistOAuthState(conn.id, state))
     } finally {
       setOauthBusy(false)

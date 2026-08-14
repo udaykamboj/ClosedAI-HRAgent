@@ -82,6 +82,13 @@ export interface McpConnection {
   /** ${VAR} names referenced by this server's template that have no global
    *  secret stored yet. Empty for custom servers (not template-backed). */
   missingSecrets: string[]
+  /** For OAuth2 servers whose marketplace template declares one (see
+   *  SetupAuthConfig.verify_tool_call): a safe read-only tool call to force
+   *  during Re-authorize, so providers that only gate individual tool calls
+   *  (not tools/list) actually obtain a token instead of reporting success
+   *  from an unauthenticated tools/list alone. Undefined for servers with no
+   *  such requirement (most non-Google/Slack OAuth providers). */
+  verifyToolCall?: { name: string; arguments?: Record<string, unknown> }
 }
 
 /** Setup field types rendered by the dynamic setup form. */

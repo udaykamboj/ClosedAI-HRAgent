@@ -86,6 +86,7 @@ if TYPE_CHECKING:
     from tools import ToolDefinition
 from mcp_integration.tool import MCPToolDefinition
 from tools.builtins import (
+    ActivateIntegrationAction,
     FinishAction,
     FinishTool,
     ThinkAction,
@@ -1001,6 +1002,8 @@ class Agent(CriticMixin, ResponseDispatchMixin, AgentBase):
             2. Every action requires confirmation
             3. A single `FinishAction` never requires confirmation
             4. A single `ThinkAction` never requires confirmation
+            5. `ActivateIntegrationAction`s never require confirmation, alone
+               or batched with other actions (see below)
         """
         # A single `FinishAction` or `ThinkAction` never requires confirmation
         if len(action_events) == 1 and isinstance(
@@ -1012,17 +1015,37 @@ class Agent(CriticMixin, ResponseDispatchMixin, AgentBase):
         if len(action_events) == 0:
             return False
 
+        # ActivateIntegrationAction (see tools/builtins/activate_integration.py)
+        # only registers more tools as callable on the running agent -- unlike
+        # every other action type it never reads or writes anything external,
+        # so its risk is fixed regardless of what the model self-reports for
+        # it. Excluding it here (rather than only exempting a *sole*
+        # ActivateIntegrationAction, as FinishAction/ThinkAction are above)
+        # matters because the model frequently batches it with the real
+        # action it unlocks (e.g. activate slack + search channels in one
+        # turn) -- without this, that real action's own risk assessment
+        # would still correctly gate the batch, but the activation step
+        # itself would otherwise add an extra, redundant confirmation for an
+        # action with nothing to confirm.
+        risk_relevant_events = [
+            e
+            for e in action_events
+            if not isinstance(e.action, ActivateIntegrationAction)
+        ]
+        if len(risk_relevant_events) == 0:
+            return False
+
         # If a security analyzer is registered, use it to grab the risks of the actions
         # involved. If not, we'll set the risks to UNKNOWN.
         if state.security_analyzer is not None:
             risks = [
                 risk
                 for _, risk in state.security_analyzer.analyze_pending_actions(
-                    action_events
+                    risk_relevant_events
                 )
             ]
         else:
-            risks = [risk.SecurityRisk.UNKNOWN] * len(action_events)
+            risks = [risk.SecurityRisk.UNKNOWN] * len(risk_relevant_events)
 
         # Grab the confirmation policy from the state and pass in the risks.
         if any(state.confirmation_policy.should_confirm(risk) for risk in risks):

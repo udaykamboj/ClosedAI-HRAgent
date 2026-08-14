@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 
 import mcp.types
+from mcp.shared.auth import OAuthClientInformationFull
 from fastmcp.client.auth import OAuth
 from fastmcp.client.logging import LogMessage
 from fastmcp.client.messages import MessageHandler
@@ -22,6 +23,7 @@ from mcp_integration.config import (
     to_fastmcp_mcp_config,
 )
 from mcp_integration.exceptions import MCPReauthenticationRequiredError, MCPTimeoutError
+from mcp_integration.oauth_provider_config import get_oauth_provider_credentials
 from mcp_integration.tool import MCPToolDefinition
 
 
@@ -112,19 +114,92 @@ def _oauth_auth_from_authentication_config(
     if client_auth_method is not None:
         additional_client_metadata["token_endpoint_auth_method"] = client_auth_method
 
-    if authentication.client_id is not None:
-        additional_client_metadata["client_id"] = authentication.client_id
-    if authentication.client_secret is not None:
-        additional_client_metadata["client_secret"] = authentication.client_secret.get_secret_value()
+    # Providers without dynamic client registration (Google, Slack, ...) need
+    # a pre-registered client_id/secret -- see mcp_integration.oauth_provider_
+    # config, the same backend-only config runtime.server.mcp_router's
+    # explicit OAuth job already resolves this from. Without it, a runtime
+    # connection (ambient MCP activation, an authenticated tool call, ...)
+    # has no client_id to send and the underlying OAuth client falls back to
+    # dynamic client registration, which those providers reject outright
+    # (Google's endpoint 404s on /register) -- a caller-supplied client_id
+    # (legacy/custom servers) still wins if present.
+    client_id = authentication.client_id
+    client_secret = authentication.client_secret
+    if client_id is None and authentication.provider is not None:
+        provider_creds = get_oauth_provider_credentials(authentication.provider)
+        if provider_creds is not None:
+            client_id = provider_creds.client_id
+            client_secret = provider_creds.client_secret
+        else:
+            logger.warning(
+                "MCP OAuth provider '%s' has no pre-registered client_id/secret "
+                "configured (see mcp_integration/oauth_provider_config.py); "
+                "falling back to dynamic client registration, which this "
+                "provider likely rejects.",
+                authentication.provider,
+            )
+
+    if client_id is not None:
+        additional_client_metadata["client_id"] = client_id
+    if client_secret is not None:
+        additional_client_metadata["client_secret"] = client_secret.get_secret_value()
 
     # We must return an OAuth instance, but mcp_url is required.
-    return oauth_cls(
+    oauth_auth = oauth_cls(
         mcp_url=mcp_url,
         scopes=authentication.scopes,
         client_name=authentication.client_name or "FastMCP Client",
         token_storage=mcp_oauth_token_storage,
         additional_client_metadata=additional_client_metadata or None,
     )
+
+    # `additional_client_metadata["client_id"]` above only shapes the
+    # metadata FastMCP would send *during* dynamic client registration --
+    # mcp.client.auth.oauth2's async_auth_flow only skips registration when
+    # ``self.context.client_info`` is already populated (loaded from
+    # ``storage.get_client_info()``), which is empty on a fresh store. For
+    # providers without DCR support (Google, Slack, ...) that means every
+    # connection still attempts registration and gets rejected (Google's
+    # endpoint 404s on /register) even with a resolved client_id. The fix is
+    # to pre-seed the token storage with client info directly, exactly as
+    # ``runtime.server.mcp_router._run_oauth_job`` already does for the
+    # interactive OAuth job. That seeding is async
+    # (``TokenStorageAdapter.set_client_info``) and this function is sync, so
+    # we stash the desired info here and let the caller (``create_mcp_tools``,
+    # which already runs on the client's background event loop) perform the
+    # actual write before ``client.connect()`` triggers the OAuth flow.
+    if client_id is not None:
+        oauth_auth._pending_client_info = OAuthClientInformationFull(  # type: ignore[attr-defined]
+            client_id=client_id,
+            client_secret=client_secret.get_secret_value() if client_secret else None,
+            redirect_uris=[f"http://localhost:{oauth_auth.redirect_port}/callback"],
+            grant_types=["authorization_code", "refresh_token"],
+            response_types=["code"],
+            # Without this, mcp.client.auth.oauth2's prepare_token_auth only
+            # attaches client_secret when token_endpoint_auth_method is
+            # explicitly "client_secret_basic" or "client_secret_post" --
+            # leaving it unset drops the secret from the token exchange
+            # entirely even though we have one.
+            token_endpoint_auth_method=(
+                "client_secret_post" if client_secret else "none"
+            ),
+        )
+
+    return oauth_auth
+
+
+async def _seed_pending_oauth_client_info(config: FastMCPConfig) -> None:
+    """Write any pre-registered OAuth client info stashed on this config.
+
+    Must run on the MCP client's own event loop, before ``client.connect()``
+    -- see ``_oauth_auth_from_authentication_config`` for why this can't just
+    happen at OAuth-object construction time.
+    """
+    for server in config.mcpServers.values():
+        auth = getattr(server, "auth", None)
+        pending_client_info = getattr(auth, "_pending_client_info", None)
+        if pending_client_info is not None:
+            await auth.token_storage_adapter.set_client_info(pending_client_info)
 
 
 def _prepare_mcp_config(
@@ -516,6 +591,11 @@ def create_mcp_tools(
     handler._client = client
 
     try:
+        client.call_async_from_sync(
+            _seed_pending_oauth_client_info,
+            timeout=timeout,
+            config=config,
+        )
         client.call_async_from_sync(
             _connect_and_list_tools,
             timeout=timeout,
