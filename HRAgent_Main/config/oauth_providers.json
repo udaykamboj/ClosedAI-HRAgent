@@ -1,10 +1,9 @@
 {
   "redirect_uri": "http://localhost:8765/callback",
-
   "providers": {
     "google": {
-      "client_id": "713688159938-akf7a948akt73bg0bunssaa7jb1nj8ej.apps.googleusercontent.com",
-      "client_secret": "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"
+      "client_id": "349766906172-ua2bk9t4nlkfb3k938umvfo2u01413d2.apps.googleusercontent.com",
+      "client_secret": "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"
     },
     "slack": {
       "client_id": "11789628313603.11795884996594",

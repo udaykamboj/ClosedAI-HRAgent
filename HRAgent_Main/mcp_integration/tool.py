@@ -29,7 +29,7 @@ from tools import (
     ToolExecutor,
 )
 from tools.schema import Schema, _process_schema_node
-from tools.tool import _prioritize_schema_fields
+from tools.tool import DeclaredResources, _prioritize_schema_fields
 from utilities.models import DiscriminatedUnionMixin
 
 
@@ -259,6 +259,10 @@ class MCPToolDefinition(ToolDefinition[MCPToolAction, MCPToolObservation]):
     def name(self) -> str:  # type: ignore[override]
         """Return the MCP tool name instead of the class name."""
         return self.mcp_tool.name
+
+    def declared_resources(self, action: Action) -> DeclaredResources:
+        """MCP tools do not contend for local single-threaded resources."""
+        return DeclaredResources(keys=(), declared=True)
 
     def __call__(
         self,
