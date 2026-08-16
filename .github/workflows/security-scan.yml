@@ -89,3 +89,16 @@ jobs:
 
         - name: Audit frontend dependencies
           run: npm audit --audit-level=high
+  cloud-configuration-scan:
+      name: Cloud / Terraform Configuration Scan
+      runs-on: ubuntu-latest
+  
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v4
+  
+        - name: Scan Terraform configuration
+          uses: bridgecrewio/checkov-action@v12
+          with:
+            directory: terraform
+            framework: terraform
