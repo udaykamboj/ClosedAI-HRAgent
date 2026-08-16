@@ -95,6 +95,7 @@ export function SkillsPage() {
     <PageContainer>
       <PageHeader
         title="Skills"
+        icon={Blocks}
         description="Skills add reusable capabilities your agent can invoke on demand. Manage what is installed, configure permissions, and watch activity."
         action={
           <div className="flex items-center gap-2">

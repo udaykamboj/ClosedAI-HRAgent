@@ -9,6 +9,10 @@ import { SkillsPage } from "@/components/pages/skills/page"
 import { MarketplaceDashboard } from "@/components/pages/marketplace/page"
 import { MemoryPage } from "@/components/pages/memory-page"
 import { SettingsPage } from "@/components/pages/settings-page"
+import IntakePage from "@/components/pages/intake-page"
+import WorkPage from "@/components/pages/work-page"
+import AutomationsPage from "@/components/pages/automations-page"
+import SystemsPage from "@/components/pages/systems-page"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useNavigation } from "@/lib/navigation"
@@ -88,7 +92,7 @@ export function AppShell() {
           {isChat ? (
             <ChatArea sidebarOpen={sidebarOpen} onOpenSidebar={() => setSidebarOpen(true)} />
           ) : (
-            <main className="relative flex flex-1 flex-col overflow-hidden bg-background">
+            <main className="relative flex flex-1 flex-col overflow-y-auto bg-background">
               {!sidebarOpen && (
                 <div className="absolute left-4 top-4 z-20">
                   <Button
@@ -102,6 +106,10 @@ export function AppShell() {
                   </Button>
                 </div>
               )}
+              {view === "intake" && <IntakePage />}
+              {view === "work" && <WorkPage />}
+              {view === "automations" && <AutomationsPage />}
+              {view === "systems" && <SystemsPage />}
               {view === "mcp" && <McpConnectionsPage />}
               {view === "skills" && <SkillsPage />}
               {view === "memory" && <MemoryPage />}

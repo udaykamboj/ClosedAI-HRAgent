@@ -20,6 +20,10 @@ import {
   Sparkles,
   FolderPlus,
   LayoutTemplate,
+  Radar,
+  Inbox,
+  Workflow,
+  Server,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -37,6 +41,10 @@ import { useNavigation, type View } from "@/lib/navigation"
 
 const PRIMARY_NAV: { icon: typeof MessageSquare; label: string; view: View }[] = [
   { icon: MessageSquare, label: "Chat", view: "chat" },
+  { icon: Radar, label: "Intake", view: "intake" },
+  { icon: Inbox, label: "Work Queue", view: "work" },
+  { icon: Workflow, label: "Automations", view: "automations" },
+  { icon: Server, label: "Connected Systems", view: "systems" },
   { icon: Plug, label: "MCP Connections", view: "mcp" },
   { icon: Blocks, label: "Skills", view: "skills" },
   { icon: Store, label: "Marketplace", view: "marketplace" },

@@ -653,7 +653,7 @@ export function MarketplaceDashboard() {
       {/* Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <ScrollArea className="h-full">
-          <div className="mx-auto w-full max-w-5xl px-6 py-10 sm:px-10">
+          <div className="mx-auto w-full max-w-[1400px] px-6 py-10 sm:px-10">
             <div key={marketplaceSection} className="dream-in">
               {marketplaceSection === "home" && (
                 <WelcomeSection

@@ -109,25 +109,34 @@ export function DrawerShell({
 export function PageContainer({ children }: { children: ReactNode }) {
   return (
     <div className="relative z-10 h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-6 py-10 sm:px-10 lg:py-14">{children}</div>
+      <div className="mx-auto w-full max-w-[1400px] px-6 pt-10 pb-14 sm:px-10 lg:pt-14">{children}</div>
     </div>
   )
 }
 
-/* Page header: title, description, and an optional action slot. */
+/* Page header: title, description, optional icon badge, and an optional action slot. */
 export function PageHeader({
   title,
   description,
+  icon: Icon,
   action,
 }: {
   title: string
   description: string
+  icon?: LucideIcon
   action?: ReactNode
 }) {
   return (
     <header className="dream-in mb-8 flex flex-col gap-5 border-b border-border/60 pb-7 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-2xl">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground text-balance">{title}</h1>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground text-balance flex items-center gap-3">
+          {Icon && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-secondary/60">
+              <Icon className="h-4.5 w-4.5 text-primary" />
+            </span>
+          )}
+          {title}
+        </h1>
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground text-pretty">{description}</p>
       </div>
       {action && <div className="shrink-0">{action}</div>}

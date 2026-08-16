@@ -31,20 +31,32 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build Next.js application
+      - name: Build Next.js standalone application
         run: npm run build
 
       - name: Prepare standalone deployment
         run: |
-          cp -r public .next/standalone/public
           mkdir -p .next/standalone/.next
+
+          if [ -d "public" ]; then
+            cp -r public .next/standalone/public
+          fi
+
           cp -r .next/static .next/standalone/.next/static
+
+      - name: Verify standalone build
+        run: |
+          test -f .next/standalone/server.js
+          test -d .next/standalone/node_modules
+          test -d .next/standalone/node_modules/next
+          echo "Standalone Next.js build verified successfully"
 
       - name: Upload deployment artifact
         uses: actions/upload-artifact@v4
         with:
           name: node-app
           path: frontend/.next/standalone
+          include-hidden-files: true
 
   deploy:
     runs-on: ubuntu-latest

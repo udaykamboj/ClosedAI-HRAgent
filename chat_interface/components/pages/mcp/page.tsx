@@ -127,6 +127,7 @@ export function McpConnectionsPage() {
     <PageContainer>
       <PageHeader
         title="MCP servers"
+        icon={Plug}
         description="Connect Model Context Protocol servers so your agent can reach external tools and data. Manage connections, credentials, and tool permissions."
         action={
           <div className="flex items-center gap-2">

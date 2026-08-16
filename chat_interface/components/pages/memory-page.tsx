@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Plus, Search, Pencil, Trash2, MoreHorizontal } from "lucide-react"
+import { Plus, Search, Pencil, Trash2, MoreHorizontal, Brain } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -116,6 +116,7 @@ export function MemoryPage() {
     <PageContainer>
       <PageHeader
         title="Memory"
+        icon={Brain}
         description="Everything the agent remembers about you and your work. Review, refine, and control what persists across conversations."
         action={
           <Button

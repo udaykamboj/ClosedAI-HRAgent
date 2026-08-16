@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { Sliders, Cpu, Wrench, Shield, KeyRound, Database, Bot } from "lucide-react"
+import { Sliders, Cpu, Wrench, Shield, KeyRound, Database, Bot, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -64,6 +64,7 @@ export function SettingsPage() {
     <PageContainer>
       <PageHeader
         title="Settings"
+        icon={SlidersHorizontal}
         description="Control how the agent runs, what it can access, and how it behaves across every conversation."
         action={
           <Button

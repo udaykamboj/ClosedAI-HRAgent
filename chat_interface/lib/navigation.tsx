@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
-export type View = "chat" | "mcp" | "skills" | "marketplace" | "memory" | "settings"
+export type View = "chat" | "mcp" | "skills" | "marketplace" | "memory" | "settings" | "intake" | "work" | "automations" | "systems"
 export type MarketplaceSection = "home" | "skills" | "mcp"
 
 interface NavigationContextValue {
@@ -11,6 +11,12 @@ interface NavigationContextValue {
   marketplaceSection: MarketplaceSection
   setMarketplaceSection: (s: MarketplaceSection) => void
   marketplaceOrigin: View
+  selectedWorkId: string | null
+  setSelectedWorkId: (id: string | null) => void
+  selectedClusterId: string | null
+  setSelectedClusterId: (id: string | null) => void
+  navigateToWorkDetail: (workId: string) => void
+  navigateToClusterDetail: (clusterId: string) => void
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -19,6 +25,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>("chat")
   const [marketplaceSection, setMarketplaceSection] = useState<MarketplaceSection>("home")
   const [marketplaceOrigin, setMarketplaceOrigin] = useState<View>("skills")
+  const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null)
+  const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null)
   const prevViewRef = useRef<View>(view)
 
   // Remember where the user came from, and reset the marketplace section when leaving
@@ -34,6 +42,18 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   const handleSetView = useCallback((v: View) => {
     setView(v)
+    if (v !== "work") setSelectedWorkId(null)
+    if (v !== "intake") setSelectedClusterId(null)
+  }, [])
+
+  const navigateToWorkDetail = useCallback((workId: string) => {
+    setSelectedWorkId(workId)
+    setView("work")
+  }, [])
+
+  const navigateToClusterDetail = useCallback((clusterId: string) => {
+    setSelectedClusterId(clusterId)
+    setView("intake")
   }, [])
 
   const handleSetMarketplaceSection = useCallback((s: MarketplaceSection) => {
@@ -47,8 +67,24 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       marketplaceSection,
       setMarketplaceSection: handleSetMarketplaceSection,
       marketplaceOrigin,
+      selectedWorkId,
+      setSelectedWorkId,
+      selectedClusterId,
+      setSelectedClusterId,
+      navigateToWorkDetail,
+      navigateToClusterDetail,
     }),
-    [view, handleSetView, marketplaceSection, handleSetMarketplaceSection, marketplaceOrigin],
+    [
+      view,
+      handleSetView,
+      marketplaceSection,
+      handleSetMarketplaceSection,
+      marketplaceOrigin,
+      selectedWorkId,
+      selectedClusterId,
+      navigateToWorkDetail,
+      navigateToClusterDetail,
+    ],
   )
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>
 }
