@@ -65,3 +65,40 @@ jobs:
 
        - name: Scan repository for secrets
          uses: gitleaks/gitleaks-action@v2
+  frontend-dependency-scan:
+      name: Frontend Dependency Scan
+      runs-on: ubuntu-latest
+
+      defaults:
+        run:
+          working-directory: chat_interface
+
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v4
+
+        - name: Set up Node.js
+          uses: actions/setup-node@v4
+          with:
+            node-version: "22"
+            cache: "npm"
+            cache-dependency-path: chat_interface/package-lock.json
+
+        - name: Install dependencies
+          run: npm ci --legacy-peer-deps
+
+        - name: Audit frontend dependencies
+          run: npm audit --audit-level=high
+  cloud-configuration-scan:
+      name: Cloud / Terraform Configuration Scan
+      runs-on: ubuntu-latest
+  
+      steps:
+        - name: Checkout repository
+          uses: actions/checkout@v4
+  
+        - name: Scan Terraform configuration
+          uses: bridgecrewio/checkov-action@v12
+          with:
+            directory: terraform
+            framework: terraform
