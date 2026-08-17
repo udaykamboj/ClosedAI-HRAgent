@@ -124,6 +124,7 @@ export function AppSidebar({ open, width, onCollapse }: AppSidebarProps) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                id="sidebar-new-chat-trigger"
                 variant="secondary"
                 size="icon"
                 aria-label="New chat options"
@@ -326,7 +327,7 @@ export function AppSidebar({ open, width, onCollapse }: AppSidebarProps) {
       <div className="border-t border-sidebar-border p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-all duration-300 hover:-translate-y-px hover:bg-sidebar-accent active:scale-[0.99]">
+            <button id="sidebar-user-menu-trigger" className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-all duration-300 hover:-translate-y-px hover:bg-sidebar-accent active:scale-[0.99]">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-neutral-300 transition-transform duration-300 group-hover:scale-105" />
               <span className="truncate text-sm font-medium text-sidebar-foreground">Employee</span>
               <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors duration-300 group-hover:text-sidebar-foreground" />

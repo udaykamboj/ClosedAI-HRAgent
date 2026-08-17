@@ -52,6 +52,41 @@ function MessageActions({ message }: { message: Message }) {
   )
 }
 
+const MARKDOWN_PLUGINS = [remarkGfm]
+const MARKDOWN_COMPONENTS: import("react-markdown").Components = {
+  p: ({ node, ...props }) => {
+    const hasCodeChild = (node?.children ?? []).some(
+      (child: any) => child.type === "element" && child.tagName === "code",
+    )
+    const Tag = hasCodeChild ? "div" : "p"
+    return <Tag className="mb-3 last:mb-0" {...props} />
+  },
+  ul: ({ node, ...props }) => <ul className="list-disc pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
+  ol: ({ node, ...props }) => <ol className="list-decimal pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
+  li: ({ node, ...props }) => <li className="marker:text-neutral-600" {...props} />,
+  a: ({ node, ...props }) => (
+    <a className="text-blue-400 hover:text-blue-300 hover:underline underline-offset-4 transition-colors" {...props} />
+  ),
+  strong: ({ node, ...props }) => <strong className="font-semibold text-neutral-100" {...props} />,
+  code: ({ node, inline, className, children, ...props }: any) =>
+    inline ? (
+      <code className="bg-neutral-800/80 text-neutral-200 rounded-md px-1.5 py-0.5 font-mono text-[12px] border border-neutral-700/50" {...props}>
+        {children}
+      </code>
+    ) : (
+      <div className="group relative my-4 rounded-xl border border-neutral-800 bg-[#0f0f0f] shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between bg-neutral-900/50 px-4 py-2 border-b border-neutral-800">
+          <span className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider">Code</span>
+        </div>
+        <pre className="p-4 overflow-x-auto text-[13px] leading-relaxed">
+          <code className="font-mono text-neutral-300" {...props}>
+            {children}
+          </code>
+        </pre>
+      </div>
+    ),
+}
+
 export function ChatConversation() {
   const { activeConversation, reactToMessage } = useChat()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -93,51 +128,8 @@ export function ChatConversation() {
                 </div>
                 <div className="max-w-[90%] text-[13.5px] leading-relaxed text-neutral-300 text-pretty">
                   <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      p: ({ node, ...props }) => {
-                        // remark can place a code fence's `code` node inside a
-                        // `paragraph` node whenever it isn't cleanly separated by a
-                        // blank line from surrounding text (common in LLM output).
-                        // The code renderer below emits block-level <div>/<pre>
-                        // markup, so wrapping *any* mix containing it in <p> is
-                        // invalid HTML (React then throws hydration errors, and the
-                        // genuinely broken case has real text as a sibling, not just
-                        // the code alone -- so "sole child" doesn't catch it). A
-                        // <div> with the same classes renders identically for plain
-                        // paragraphs and inline `code` spans, and is safe to nest
-                        // block content inside for the rest.
-                        const hasCodeChild = (node?.children ?? []).some(
-                          (child: any) => child.type === "element" && child.tagName === "code",
-                        )
-                        const Tag = hasCodeChild ? "div" : "p"
-                        return <Tag className="mb-3 last:mb-0" {...props} />
-                      },
-                      ul: ({ node, ...props }) => <ul className="list-disc pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
-                      ol: ({ node, ...props }) => <ol className="list-decimal pl-5 mb-3 last:mb-0 space-y-1.5" {...props} />,
-                      li: ({ node, ...props }) => <li className="marker:text-neutral-600" {...props} />,
-                      a: ({ node, ...props }) => (
-                        <a className="text-blue-400 hover:text-blue-300 hover:underline underline-offset-4 transition-colors" {...props} />
-                      ),
-                      strong: ({ node, ...props }) => <strong className="font-semibold text-neutral-100" {...props} />,
-                      code: ({ node, inline, className, children, ...props }: any) =>
-                        inline ? (
-                          <code className="bg-neutral-800/80 text-neutral-200 rounded-md px-1.5 py-0.5 font-mono text-[12px] border border-neutral-700/50" {...props}>
-                            {children}
-                          </code>
-                        ) : (
-                          <div className="group relative my-4 rounded-xl border border-neutral-800 bg-[#0f0f0f] shadow-sm overflow-hidden">
-                            <div className="flex items-center justify-between bg-neutral-900/50 px-4 py-2 border-b border-neutral-800">
-                              <span className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider">Code</span>
-                            </div>
-                            <pre className="p-4 overflow-x-auto text-[13px] leading-relaxed">
-                              <code className="font-mono text-neutral-300" {...props}>
-                                {children}
-                              </code>
-                            </pre>
-                          </div>
-                        ),
-                    }}
+                    remarkPlugins={MARKDOWN_PLUGINS}
+                    components={MARKDOWN_COMPONENTS}
                   >
                     {message.content}
                   </ReactMarkdown>

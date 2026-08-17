@@ -220,6 +220,19 @@
         "linear_search_issues"
       ],
       "mcp": true
+    },
+    {
+      "name": "azure-ai-search",
+      "source": "./marketplaces/integrations/azure-ai-search",
+      "description": "Azure AI Search integration — semantic, hybrid, and text search queries across your enterprise data via MCP.",
+      "category": "Search",
+      "authentication": "AZURE_SEARCH_API_KEY",
+      "tools": [
+        "query",
+        "list_indexes",
+        "get_index"
+      ],
+      "mcp": true
     }
   ]
 }
