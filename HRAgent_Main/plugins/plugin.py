@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
-from core.execution.hooks import HookConfig
 from runtime.telemetry.logger import get_logger
 from mcp_integration.config import MCPServer, coerce_mcp_config
 from plugins.fetch import fetch_plugin
@@ -22,12 +21,13 @@ from skills.utils import (
     find_skill_md,
     load_mcp_config,
 )
-from subagents.schema import AgentDefinition
 from utilities.path import to_posix_path
 
 
 if TYPE_CHECKING:
     from context import AgentContext
+    from core.execution.hooks import HookConfig
+    from subagents.schema import AgentDefinition
 
 logger = get_logger(__name__)
 
@@ -60,13 +60,13 @@ class Plugin(BaseModel):
     skills: list[Skill] = Field(
         default_factory=list, description="Skills loaded from skills/ directory"
     )
-    hooks: HookConfig | None = Field(
-        default=None, description="Hook configuration from hooks/hooks.json"
+    hooks: 'HookConfig | None' = Field(
+        default=None, description="Event handlers configured in hooks.json"
     )
     mcp_config: dict[str, MCPServer] = Field(
         default_factory=dict, description="MCP servers from .mcp.json"
     )
-    agents: list[AgentDefinition] = Field(
+    agents: 'list[AgentDefinition]' = Field(
         default_factory=list, description="Agent definitions from agents/ directory"
     )
     commands: list[CommandDefinition] = Field(
@@ -558,3 +558,9 @@ def _load_commands(plugin_dir: Path) -> list[CommandDefinition]:
                 logger.warning(f"Failed to load command from {item}: {e}")
 
     return commands
+
+if not TYPE_CHECKING:
+    from core.execution.hooks import HookConfig
+    from subagents.schema import AgentDefinition
+
+Plugin.model_rebuild()

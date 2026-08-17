@@ -15,12 +15,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from runtime.telemetry.logger import get_logger
+from typing import TYPE_CHECKING
+
 from plugins.installed import (
     get_installed_plugins_dir,
     load_installed_plugins,
 )
-from plugins.plugin import Plugin
 from skills.skill import _find_git_repo_root
+
+if TYPE_CHECKING:
+    from plugins.plugin import Plugin
 
 
 logger = get_logger(__name__)
@@ -40,7 +44,7 @@ PROJECT_PLUGINS_SUBDIRS = [
 ]
 
 
-def _load_plugins_from_dir(plugins_dir: Path, skip_dirs: set[Path]) -> list[Plugin]:
+def _load_plugins_from_dir(plugins_dir: Path, skip_dirs: set[Path]) -> list['Plugin']:
     """Load every plugin subdirectory in ``plugins_dir``.
 
     Mirrors ``Plugin.load_all`` but skips any directory in ``skip_dirs``. This is
@@ -52,6 +56,8 @@ def _load_plugins_from_dir(plugins_dir: Path, skip_dirs: set[Path]) -> list[Plug
     """
     if not plugins_dir.is_dir():
         return []
+
+    from plugins.plugin import Plugin
 
     plugins: list[Plugin] = []
     for item in sorted(plugins_dir.iterdir()):

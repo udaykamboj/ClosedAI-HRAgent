@@ -1351,6 +1351,23 @@ class ConversationService:
                 mcp_config,
             )
             request = request.model_copy(update={"agent": resolved_agent})
+        else:
+            # For inline custom agents, we must still load the marketplace mcp_config
+            # and merge it so they can use marketplace MCP tools.
+            from runtime.persistence import (
+                PersistedSettings,
+                get_settings_store,
+            )
+            settings = get_settings_store().load() or PersistedSettings()
+            mcp_config = settings.agent_settings.mcp_config
+            if mcp_config:
+                agent = request.agent
+                if agent.mcp_config is None:
+                    agent = agent.model_copy(update={"mcp_config": mcp_config})
+                else:
+                    merged = {**mcp_config, **agent.mcp_config}
+                    agent = agent.model_copy(update={"mcp_config": merged})
+                request = request.model_copy(update={"agent": agent})
 
         additions = request.agent_launch_additions
         suffix = (

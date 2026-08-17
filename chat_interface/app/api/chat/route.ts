@@ -389,6 +389,7 @@ export async function POST() {
       mcp_config: buildMcpConfig(),
       agent_context: {
         system_message_suffix: HR_SYSTEM_SUFFIX,
+        load_user_skills: true,
       },
     },
     confirmation_policy: {

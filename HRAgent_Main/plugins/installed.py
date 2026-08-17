@@ -8,12 +8,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from typing import TYPE_CHECKING
+
 from plugins.installation import (
     InstallationInfo,
     InstallationInterface,
     InstallationManager,
 )
-from plugins.plugin import Plugin
+
+if TYPE_CHECKING:
+    from plugins.plugin import Plugin
 
 
 # Public type alias — keeps existing import sites working.
@@ -32,9 +36,10 @@ def get_installed_plugins_dir() -> Path:
 # ---------------------------------------------------------------------------
 
 
-class PluginInstallationInterface(InstallationInterface[Plugin]):
+class PluginInstallationInterface(InstallationInterface['Plugin']):
     @staticmethod
-    def load_from_dir(extension_dir: Path) -> Plugin:
+    def load_from_dir(extension_dir: Path) -> 'Plugin':
+        from plugins.plugin import Plugin
         return Plugin.load(extension_dir)
 
 
