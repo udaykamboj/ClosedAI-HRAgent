@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "document-editor": {
+      "transport": "stdio",
+      "command": "${SKILL_ROOT}/server/run.sh",
+      "args": []
+    }
+  }
+}

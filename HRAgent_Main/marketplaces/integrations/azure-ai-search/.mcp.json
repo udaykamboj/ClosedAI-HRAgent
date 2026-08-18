@@ -3,7 +3,7 @@
     "azure-ai-search": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "azure-ai-search-mcp"],
+      "args": ["-y", "@ignitionai/azure-ai-search-mcp"],
       "env": {
         "AZURE_SEARCH_ENDPOINT": "${AZURE_SEARCH_ENDPOINT}",
         "AZURE_SEARCH_API_KEY": "${AZURE_SEARCH_API_KEY}",

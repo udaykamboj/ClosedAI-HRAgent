@@ -228,9 +228,62 @@
       "category": "Search",
       "authentication": "AZURE_SEARCH_API_KEY",
       "tools": [
-        "query",
-        "list_indexes",
-        "get_index"
+        "search-documents",
+        "get-document",
+        "suggest",
+        "autocomplete",
+        "list-indexes",
+        "get-index-schema",
+        "get-index-statistics",
+        "vector-search",
+        "hybrid-search",
+        "semantic-search",
+        "upload-documents",
+        "merge-documents",
+        "delete-documents"
+      ],
+      "mcp": true
+    },
+    {
+      "name": "cosmos-db",
+      "source": "./marketplaces/integrations/cosmos-db",
+      "description": "Azure Cosmos DB integration — query, schema discovery, and document exploration via the official Azure Cosmos DB team's MCP server sample.",
+      "category": "Databases",
+      "authentication": "COSMOS_KEY",
+      "tools": [
+        "query_cosmos",
+        "list_collections",
+        "describe_container",
+        "find_implied_links",
+        "get_sample_documents",
+        "count_documents",
+        "get_partition_key_info",
+        "get_indexing_policy",
+        "list_distinct_values"
+      ],
+      "mcp": true
+    },
+    {
+      "name": "document-editor",
+      "source": "./marketplaces/integrations/document-editor",
+      "description": "Office document editing — fill PDF AcroForm/XFA fields, overlay text on flat PDFs, read/validate/diff DOCX/XLSX/PPTX, without converting the document to a different format first.",
+      "category": "Documents",
+      "authentication": "none",
+      "tools": [
+        "list_formats",
+        "get_document_info",
+        "office_read",
+        "office_validate",
+        "office_diff_documents",
+        "office_check_consistency",
+        "office_export_pdf",
+        "office_list_pdf_fields",
+        "office_fill_pdf_form",
+        "office_analyze_pdf_layout",
+        "office_overlay_pdf_text",
+        "office_template_detect",
+        "office_template_fill",
+        "office_template_batch"
       ],
       "mcp": true
     }

@@ -5,9 +5,19 @@
   "category": "Search",
   "authentication": "AZURE_SEARCH_API_KEY",
   "tools": [
-    "query",
-    "list_indexes",
-    "get_index"
+    "search-documents",
+    "get-document",
+    "suggest",
+    "autocomplete",
+    "list-indexes",
+    "get-index-schema",
+    "get-index-statistics",
+    "vector-search",
+    "hybrid-search",
+    "semantic-search",
+    "upload-documents",
+    "merge-documents",
+    "delete-documents"
   ],
   "mcp": true,
   "setup": {

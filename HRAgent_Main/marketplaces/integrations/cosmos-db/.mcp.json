@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "cosmos-db": {
+      "transport": "stdio",
+      "command": "${SKILL_ROOT}/server/run.sh",
+      "args": [],
+      "env": {
+        "COSMOS_URI": "${COSMOS_URI}",
+        "COSMOS_KEY": "${COSMOS_KEY}",
+        "COSMOS_DATABASE": "${COSMOS_DATABASE}",
+        "COSMOS_CONTAINER": "${COSMOS_CONTAINER}"
+      }
+    }
+  }
+}

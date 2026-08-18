@@ -187,6 +187,41 @@ const TOOL_LABELS: Record<string, string> = {
   invoke_skill: 'Executing HR skill',
 }
 
+// Marketplace-integration MCP tools with no dedicated Side Canvas module yet.
+// Routed through the generic JSON fallback (see moduleForTool/CanvasModuleRenderer)
+// so their results are at least visible for review, instead of the Side Canvas
+// staying empty while these tools are actually doing work. A purpose-built
+// module (e.g. a document diff/preview for document-editor) would be a
+// follow-up, not a blocker for basic visibility.
+const MCP_CANVAS_TOOL_LABELS: Record<string, string> = {
+  query_cosmos: 'Querying Cosmos DB',
+  list_collections: 'Listing Cosmos DB containers',
+  describe_container: 'Describing Cosmos DB container',
+  find_implied_links: 'Finding Cosmos DB relationships',
+  get_sample_documents: 'Sampling Cosmos DB documents',
+  count_documents: 'Counting Cosmos DB documents',
+  get_partition_key_info: 'Reading Cosmos DB partition key',
+  get_indexing_policy: 'Reading Cosmos DB indexing policy',
+  list_distinct_values: 'Listing Cosmos DB field values',
+  query: 'Searching Azure AI Search',
+  list_indexes: 'Listing Azure AI Search indexes',
+  get_index: 'Reading Azure AI Search index',
+  list_formats: 'Listing supported document formats',
+  get_document_info: 'Reading document metadata',
+  office_read: 'Reading document contents',
+  office_validate: 'Validating document integrity',
+  office_diff_documents: 'Comparing documents',
+  office_check_consistency: 'Checking document consistency',
+  office_export_pdf: 'Exporting document to PDF',
+  office_list_pdf_fields: 'Listing PDF form fields',
+  office_fill_pdf_form: 'Filling PDF form fields',
+  office_analyze_pdf_layout: 'Analyzing PDF layout',
+  office_overlay_pdf_text: 'Overlaying text on PDF',
+  office_template_detect: 'Detecting DOCX template fields',
+  office_template_fill: 'Filling DOCX template',
+  office_template_batch: 'Batch-filling DOCX templates',
+}
+
 // Map a backend tool name to the execution panel's visual category so the
 // reasoning stepper shows a sensible icon (DB lookup vs. knowledge search).
 function categoryForTool(name: string): EventCategory {
@@ -249,11 +284,16 @@ function titleForAction(evt: any): string {
   }
   const summary = typeof evt?.summary === 'string' ? evt.summary.trim() : ''
   if (summary) return truncate(summary)
-  return TOOL_LABELS[toolName] || `Calling ${toolName}`
+  return TOOL_LABELS[toolName] || MCP_CANVAS_TOOL_LABELS[toolName] || `Calling ${toolName}`
 }
 
-// hr-mcp tools whose results have a structured Side Canvas rendering.
-const CANVAS_TOOLS = new Set(Object.keys(TOOL_LABELS))
+// Tools whose results should be surfaced on the Side Canvas: hr-mcp tools
+// with a dedicated module, plus marketplace-integration MCP tools routed
+// through the generic JSON fallback (see MCP_CANVAS_TOOL_LABELS above).
+const CANVAS_TOOLS = new Set([
+  ...Object.keys(TOOL_LABELS),
+  ...Object.keys(MCP_CANVAS_TOOL_LABELS),
+])
 
 function moduleForTool(name: string): CanvasModule {
   switch (name) {
@@ -273,23 +313,31 @@ function moduleForTool(name: string): CanvasModule {
 }
 
 // The MCP observation content is a list of text parts (a "[Tool ... executed.]"
-// marker plus the JSON payload). Return the first part that parses to an object.
+// marker plus the JSON payload). Return the first part that parses to an
+// object or array (several marketplace MCP tools -- e.g. office_list_pdf_fields
+// -- return a top-level JSON array, not an object).
 function tryParseJsonObject(text: string): any | null {
   const s = text.trim()
   try {
     const o = JSON.parse(s)
     if (o && typeof o === 'object') return o
   } catch {
-    /* fall through to brace extraction */
+    /* fall through to delimiter extraction */
   }
-  const first = s.indexOf('{')
-  const last = s.lastIndexOf('}')
-  if (first >= 0 && last > first) {
-    try {
-      const o = JSON.parse(s.slice(first, last + 1))
-      if (o && typeof o === 'object') return o
-    } catch {
-      /* ignore */
+  const candidates: Array<[string, string]> = [
+    ['{', '}'],
+    ['[', ']'],
+  ]
+  for (const [open, close] of candidates) {
+    const first = s.indexOf(open)
+    const last = s.lastIndexOf(close)
+    if (first >= 0 && last > first) {
+      try {
+        const o = JSON.parse(s.slice(first, last + 1))
+        if (o && typeof o === 'object') return o
+      } catch {
+        /* try next delimiter pair */
+      }
     }
   }
   return null
@@ -321,7 +369,8 @@ function ingestCanvas(toolName: string, observation: any) {
     return
   }
   const module: CanvasModule = (result._canvas?.module as CanvasModule) || moduleForTool(toolName)
-  const title: string = result._canvas?.title || TOOL_LABELS[toolName] || toolName
+  const title: string =
+    result._canvas?.title || TOOL_LABELS[toolName] || MCP_CANVAS_TOOL_LABELS[toolName] || toolName
   useCanvas.getState().openArtifact({ module, toolName, title, data: result })
 }
 

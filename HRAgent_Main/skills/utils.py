@@ -549,7 +549,8 @@ def update_skills_repository(
         Path to the local repository if successful, None otherwise.
     """
     repo_path = cache_dir / "public-skills"
-    return try_cached_clone_or_update(repo_url, repo_path, ref=ref, update=True)
+    succeeded = try_cached_clone_or_update(repo_url, repo_path, ref=ref, update=True)
+    return repo_path if succeeded else None
 
 
 def is_skills_repo_pinned(repo_path: Path) -> bool:
