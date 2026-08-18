@@ -1,13 +1,110 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ThumbsUp, ThumbsDown, Copy, Check } from "lucide-react"
+import { ThumbsUp, ThumbsDown, Copy, Check, Download, Eye, FileText } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { ChatComposer } from "@/components/chat-composer"
 import { AgentActivityFeed } from "@/components/agent-activity-feed"
 import { useChat, formatRelativeTime, type Message } from "@/lib/chat-store"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+
+function MessageFiles({ content }: { content: string }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewFile, setPreviewFile] = useState<string | null>(null)
+
+  // Match file paths or filenames mentioned in message text
+  const fileMatches = Array.from(
+    new Set(
+      (
+        content.match(
+          /[a-zA-Z0-9_\-\.\/\\\:]+\.(pdf|docx|xlsx|pptx|txt|json)/gi,
+        ) || []
+      ).map((f) => f.trim().replace(/^[`'"]+|[`'"]+$/g, "")),
+    ),
+  ).filter((f) => !f.includes("http://") && !f.includes("https://") && !f.endsWith(".json"))
+
+  if (fileMatches.length === 0) return null
+
+  const openPreview = (f: string) => {
+    setPreviewFile(f)
+    setPreviewOpen(true)
+  }
+
+  return (
+    <>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {fileMatches.map((filePath) => {
+          const filename = filePath.split(/[\\/]/).pop() || filePath
+          const isPdf = filename.toLowerCase().endsWith(".pdf")
+          return (
+            <div
+              key={filePath}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-xs text-neutral-200"
+            >
+              <FileText className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+              <span className="font-mono text-[12px] truncate max-w-[200px]">{filename}</span>
+              <button
+                onClick={() => openPreview(filePath)}
+                className="ml-1 rounded p-1 text-neutral-400 hover:bg-white/[0.08] hover:text-neutral-100 transition-colors"
+                title="Preview document"
+              >
+                <Eye className="h-3 w-3" />
+              </button>
+              <a
+                href={`/api/workspace/files?path=${encodeURIComponent(filePath)}&download=1`}
+                download
+                className="rounded p-1 text-neutral-400 hover:bg-white/[0.08] hover:text-neutral-100 transition-colors"
+                title="Download document"
+              >
+                <Download className="h-3 w-3" />
+              </a>
+            </div>
+          )
+        })}
+      </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-4xl h-[85vh] flex flex-col p-0 overflow-hidden border-white/10 bg-[#121212] text-neutral-100">
+          <DialogHeader className="px-6 py-4 border-b border-white/10 flex flex-row items-center justify-between">
+            <DialogTitle className="text-base font-semibold font-mono flex items-center gap-2">
+              <FileText className="h-4 w-4 text-blue-400" />
+              {previewFile?.split(/[\\/]/).pop() || "Document Preview"}
+            </DialogTitle>
+            {previewFile && (
+              <a
+                href={`/api/workspace/files?path=${encodeURIComponent(previewFile)}&download=1`}
+                download
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-500 transition-colors mr-6"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download
+              </a>
+            )}
+          </DialogHeader>
+          <div className="flex-1 bg-[#1a1a1a] p-2 overflow-hidden flex items-center justify-center">
+            {previewFile ? (
+              <iframe
+                src={`/api/workspace/files?path=${encodeURIComponent(previewFile)}&preview=1`}
+                className="w-full h-full rounded border-0 bg-white"
+                title="Document Preview"
+              />
+            ) : (
+              <p className="text-neutral-500 text-sm">No preview available</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
 
 function MessageActions({ message }: { message: Message }) {
   const { reactToMessage } = useChat()
@@ -133,6 +230,7 @@ export function ChatConversation() {
                   >
                     {message.content}
                   </ReactMarkdown>
+                  <MessageFiles content={message.content} />
                 </div>
                 <MessageActions message={message} />
               </div>

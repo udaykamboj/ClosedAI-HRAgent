@@ -250,6 +250,47 @@ function authStrategyFor(authLabel: string): string {
   }
 }
 
+export const BUILTIN_CONNECTIONS: McpConnection[] = [
+  {
+    id: "hr",
+    name: "HR Core Data",
+    description: "Built-in HR data services — employee profiles, PTO balances, org charts, compensation, and policy search.",
+    connected: true,
+    setupNeeded: false,
+    missingSecrets: [],
+    serverType: "Stdio",
+    url: "stdio://hr_mcp/server.py",
+    auth: "None",
+    authConfigured: true,
+    envVars: [],
+    tools: [
+      { name: "employee_lookup", description: "Look up employee details by name or ID", enabled: true, permission: "allow", calls24h: 0 },
+      { name: "pto_balance", description: "Retrieve employee PTO balance and accrual info", enabled: true, permission: "allow", calls24h: 0 },
+      { name: "org_chart", description: "Fetch org hierarchy (manager, reports, peers)", enabled: true, permission: "allow", calls24h: 0 },
+      { name: "benefits_lookup", description: "Look up health, retirement, and insurance benefits", enabled: true, permission: "allow", calls24h: 0 },
+      { name: "policy_search", description: "Search company handbook and HR policy documents", enabled: true, permission: "allow", calls24h: 0 },
+    ],
+    category: "Core HR",
+    latencyMs: 8,
+    health: "healthy",
+    lastUsed: "active",
+    created: "System",
+    icon: Database,
+    uptimePercent: 100,
+    lastHealthCheck: "live",
+    errorCount24h: 0,
+    latencyTrend: "stable",
+    totalCalls: 0,
+    calls24h: 0,
+    serverVersion: "1.0.0",
+    protocolVersion: "2024-11-05",
+    eventLog: [],
+    history: [],
+    isBuiltin: true,
+    origin: "builtin",
+  },
+]
+
 /* ------------------------------------------------------------------ */
 /*  Setup status (which servers genuinely need credentials)            */
 /* ------------------------------------------------------------------ */
@@ -431,9 +472,15 @@ export function McpProvider({ children }: { children: ReactNode }) {
       setConnections((prev) => {
         const prevById = new Map(prev.map((c) => [c.id, c]))
         const base = Object.entries(config).map(([name, server]) => buildConnection(name, server, prevById.get(name)))
-        return applySetupContext(base, catalog, secretSet)
+        const installed = applySetupContext(base, catalog, secretSet)
+        // Ensure built-in MCPs are appended with live status
+        const builtin = BUILTIN_CONNECTIONS.map((b) => {
+          const prior = prevById.get(b.id)
+          return prior ? { ...b, latencyMs: prior.latencyMs, health: prior.health, lastUsed: prior.lastUsed } : b
+        })
+        return [...installed, ...builtin]
       })
-      setDataSource(Object.keys(config).length > 0 ? "backend" : "empty")
+      setDataSource(Object.keys(config).length > 0 || BUILTIN_CONNECTIONS.length > 0 ? "backend" : "empty")
     } catch (error) {
       console.error("Failed to load MCP connections:", error)
       // A fetch failure must never masquerade as "zero servers configured":
@@ -513,6 +560,10 @@ export function McpProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       const conn = connections.find((c) => c.id === id)
       if (!conn) return
+      if (conn.isBuiltin) {
+        toast.info(`${conn.name} is a built-in server and cannot be disabled`)
+        return
+      }
       try {
         if (conn.connected) {
           await patchConfig({ [id]: null })
@@ -532,6 +583,11 @@ export function McpProvider({ children }: { children: ReactNode }) {
 
   const deleteConnection = useCallback(
     async (id: string) => {
+      const conn = connections.find((c) => c.id === id)
+      if (conn?.isBuiltin) {
+        toast.error(`${conn.name} is a built-in server and cannot be uninstalled`)
+        return
+      }
       try {
         await patchConfig({ [id]: null })
         setConnections((prev) => prev.filter((c) => c.id !== id))
@@ -540,7 +596,7 @@ export function McpProvider({ children }: { children: ReactNode }) {
         toast.error(error instanceof Error ? error.message : "Failed to remove connection")
       }
     },
-    [patchConfig],
+    [connections, patchConfig],
   )
 
   const disconnectAll = useCallback(async () => {

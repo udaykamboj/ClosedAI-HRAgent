@@ -89,6 +89,9 @@ export interface McpConnection {
    *  from an unauthenticated tools/list alone. Undefined for servers with no
    *  such requirement (most non-Google/Slack OAuth providers). */
   verifyToolCall?: { name: string; arguments?: Record<string, unknown> }
+  /** True for system-provided built-in MCPs (e.g. hr-mcp) that cannot be uninstalled. */
+  isBuiltin?: boolean
+  origin?: "builtin" | "marketplace" | "custom"
 }
 
 /** Setup field types rendered by the dynamic setup form. */

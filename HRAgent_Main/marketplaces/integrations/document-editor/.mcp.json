@@ -2,8 +2,10 @@
   "mcpServers": {
     "document-editor": {
       "transport": "stdio",
-      "command": "${SKILL_ROOT}/server/run.sh",
-      "args": []
+      "command": "${SKILL_ROOT}/../../.venv_python.cmd",
+      "args": [
+        "${SKILL_ROOT}/server/document_server.py"
+      ]
     }
   }
 }

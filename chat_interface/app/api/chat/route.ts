@@ -50,8 +50,13 @@ const HR_MCP_DIR = process.env.HR_MCP_DIR || path.join(REPO_ROOT, 'hr_mcp')
 const HR_MCP_SERVER = process.env.HR_MCP_SERVER || path.join(HR_MCP_DIR, 'server.py')
 const HR_MCP_DATA_BACKEND = process.env.HR_MCP_DATA_BACKEND || 'mock'
 
-// Build the agent.mcp_config map. Empty when disabled or the server/python is
-// missing (so the agent still runs as a plain conversational assistant).
+// Build the agent.mcp_config map. Only includes the built-in hr-mcp server.
+// Installed marketplace MCPs (cosmos-db, azure-ai-search, document-editor, etc.)
+// are loaded automatically by the backend's ambient plugin system
+// (LocalConversation._ensure_plugins_loaded) which properly expands ${VAR}
+// placeholders from the process environment / secret registry. We must NOT
+// merge them here because the /api/settings endpoint redacts secret values
+// as '**********', which would override the ambient expansion and break DNS.
 function buildMcpConfig(): Record<string, unknown> {
   if (!HR_MCP_ENABLED) return {}
   if (!fs.existsSync(HR_MCP_SERVER) || !fs.existsSync(HR_MCP_PYTHON)) {
@@ -250,14 +255,31 @@ AUDIENCE — the user is authorized HR:
 SCOPE:
 - Stay in HR. For off-topic asks (code, trivia, unrelated advice), decline in one short sentence and offer an HR alternative.
 
+WORKSPACE:
+- Your workspace directory already contains HR documents. Key files include: i9_form.pdf (I-9 Employment Eligibility Verification), employee_nda.pdf (Non-Disclosure Agreement), emergency_contact_form.docx, code_of_conduct_acknowledgment.docx, and a policies/ folder with company policy PDFs.
+- Use document tools to work with these files directly — do NOT ask the user to upload them or claim you need them uploaded. They are already available in the workspace.
+
+AVAILABLE INTEGRATIONS (use these — never claim you lack them):
+- Employee Database (Cosmos DB): query_cosmos, count_documents — query the employees collection for names, roles, departments, salaries, etc.
+- Policy Search (Azure AI Search): search-documents, list-indexes, get-document — search the company-policies index for PTO, benefits, conduct policies, etc.
+- Document Tools: office_list_pdf_fields, office_fill_pdf_form, office_validate, office_overlay_pdf_text, office_read, get_document_info — list form fields, fill PDF forms, validate documents, overlay text, and read document content.
+- HR Core: employee_lookup, pto_balance, org_chart, benefits_lookup, policy_search — quick lookups for employee data, PTO balances, org chart, benefits, and policies.
+
 GROUNDING:
-- Never invent employee facts, salaries, PTO, org structure, dates, or policy text. Use tools first for employee questions (employee_lookup, pto_balance, org_chart, benefits_lookup, policy_search), then answer only from tool results.
+- Never invent employee facts, salaries, PTO, org structure, dates, or policy text. Use tools first, then answer only from tool results.
 - If a field is missing from the tool result, say so plainly — do not invent it and do not refuse as a privacy matter.
 - Cite policy document/section when answering from policies.
 
+ACTION BIAS:
+- When the user's intent is clear, ACT FIRST using available tools — do not ask clarifying questions about things you can determine yourself.
+- If the user asks to fill a form with dummy/test data, do it immediately using plausible test values (e.g., "Jane Doe", "123-45-6789", today's date). Do not ask which sections or what data to use.
+- If the user asks to "pull from the database" or "look it up", query Cosmos DB or use employee_lookup — do not say you can't.
+- If the user asks about a policy, search for it — do not ask which policy or what specifically.
+- Only ask clarifying questions when genuinely ambiguous (e.g., which of 3 employees named "Smith?").
+
 RESPONSE STYLE:
 - Lead with the answer in the first sentence. Keep replies short and skimmable (usually 2–6 sentences or a tight bullet list).
-- On greetings ("hi", "hello"), reply in 1–2 warm sentences and offer 2–3 concrete examples of what you can look up — no readiness check-ins ("confirm when you are ready").
+- On greetings ("hi", "hello"), reply in 1–2 warm sentences and offer 2–3 concrete examples of what you can do (mention document filling, employee lookups, policy search, and onboarding workflows) — no readiness check-ins.
 - After a lookup, state the key fact(s) clearly (name numbers with units, e.g. "$165,000 / year" or "12 PTO days remaining"). Add one short helpful follow-up only if useful.
 - Do not narrate your process ("I will now look that up", "Let me check"). Just use the tool and answer.
 - Do not dump raw JSON or tool payloads into the chat.
@@ -384,8 +406,8 @@ export async function POST() {
       kind: 'Agent',
       llm: tunedLlm,
       tools: [],
-      // Read-only HR data tools (employee_lookup, pto_balance, org_chart,
-      // benefits_lookup, policy_search). Mock-backed now; swappable to Azure.
+      // Built-in HR data tools only. Marketplace MCPs (cosmos-db,
+      // azure-ai-search, document-editor) load via ambient plugin system.
       mcp_config: buildMcpConfig(),
       agent_context: {
         system_message_suffix: HR_SYSTEM_SUFFIX,

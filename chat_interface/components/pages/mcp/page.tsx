@@ -221,97 +221,171 @@ export function McpConnectionsPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
-          {filtered.map((c) => (
-            <ItemCard
-              key={c.id}
-              icon={<c.icon className="h-5 w-5 text-muted-foreground" />}
-              name={c.name}
-              description={c.description}
-              enabled={c.connected}
-              onOpen={() => setDetailId(c.id)}
-              toggle={
-                c.setupNeeded ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => openSetup(c)}
-                    className="h-8 gap-2 border border-amber-500/25 bg-amber-500/10 text-[13px] text-amber-300 hover:bg-amber-500/15 hover:text-amber-200"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    Setup
-                  </Button>
-                ) : (
-                  // Installed servers are always provisioned in settings.mcp_config —
-                  // there is no "temporarily off" state to toggle, only installed or
-                  // not (see the deleteConnection comment on why a soft-disable
-                  // switch doesn't actually exist here). Uninstall is the honest action.
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteTarget(c)}
-                    className="h-8 gap-2 text-[13px] text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Uninstall
-                  </Button>
-                )
-              }
-              menu={
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      aria-label={`${c.name} options`}
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuItem onClick={() => setDetailId(c.id)}>
-                      <Eye />
-                      View details
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => testConnection(c.id)} disabled={testingId === c.id}>
-                      {testingId === c.id ? <Loader2 className="animate-spin" /> : <Zap />}
-                      Test connection
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => reconnectConnection(c.id)} disabled={reconnectingId === c.id}>
-                      {reconnectingId === c.id ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                      Reconnect
-                    </DropdownMenuItem>
-                    {c.setupNeeded && (
-                      <DropdownMenuItem onClick={() => openSetup(c)}>
-                        <KeyRound />
-                        Set up credentials
-                      </DropdownMenuItem>
-                    )}
-                    {!c.setupNeeded && c.auth === "OAuth 2.0" && (
-                      <DropdownMenuItem onClick={() => openSetup(c)}>
-                        <KeyRound />
-                        Re-authenticate
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onClick={() => duplicateConnection(c)}>
-                      <Copy />
-                      Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openEdit(c)}>
-                      <Pencil />
-                      Edit configuration
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(c)}>
-                      <Trash2 />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              }
-            />
-          ))}
+        <div className="space-y-8">
+          {/* Installed MCPs Section */}
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Installed MCPs ({filtered.filter((c) => !c.isBuiltin).length})
+              </h2>
+            </div>
+            {filtered.filter((c) => !c.isBuiltin).length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border/60 bg-card/20 p-6 text-center text-xs text-muted-foreground">
+                No marketplace-installed MCP servers match the current filter.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+                {filtered
+                  .filter((c) => !c.isBuiltin)
+                  .map((c) => (
+                    <ItemCard
+                      key={c.id}
+                      icon={<c.icon className="h-5 w-5 text-muted-foreground" />}
+                      name={c.name}
+                      description={c.description}
+                      enabled={c.connected}
+                      onOpen={() => setDetailId(c.id)}
+                      toggle={
+                        c.setupNeeded ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openSetup(c)}
+                            className="h-8 gap-2 border border-amber-500/25 bg-amber-500/10 text-[13px] text-amber-300 hover:bg-amber-500/15 hover:text-amber-200"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            Setup
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteTarget(c)}
+                            className="h-8 gap-2 text-[13px] text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Uninstall
+                          </Button>
+                        )
+                      }
+                      menu={
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              aria-label={`${c.name} options`}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem onClick={() => setDetailId(c.id)}>
+                              <Eye />
+                              View details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => testConnection(c.id)} disabled={testingId === c.id}>
+                              {testingId === c.id ? <Loader2 className="animate-spin" /> : <Zap />}
+                              Test connection
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => reconnectConnection(c.id)} disabled={reconnectingId === c.id}>
+                              {reconnectingId === c.id ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                              Reconnect
+                            </DropdownMenuItem>
+                            {c.setupNeeded && (
+                              <DropdownMenuItem onClick={() => openSetup(c)}>
+                                <KeyRound />
+                                Set up credentials
+                              </DropdownMenuItem>
+                            )}
+                            {!c.setupNeeded && c.auth === "OAuth 2.0" && (
+                              <DropdownMenuItem onClick={() => openSetup(c)}>
+                                <KeyRound />
+                                Re-authenticate
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => duplicateConnection(c)}>
+                              <Copy />
+                              Duplicate
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEdit(c)}>
+                              <Pencil />
+                              Edit configuration
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(c)}>
+                              <Trash2 />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      }
+                    />
+                  ))}
+              </div>
+            )}
+          </div>
+
+          {/* Built-in MCPs Section */}
+          {filtered.some((c) => c.isBuiltin) && (
+            <div className="pt-2">
+              <div className="mb-3 flex items-center justify-between border-t border-white/[0.08] pt-6">
+                <div>
+                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Built-in MCPs ({filtered.filter((c) => c.isBuiltin).length})
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground/70">
+                    Product-provided integrations configured by the core platform.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+                {filtered
+                  .filter((c) => c.isBuiltin)
+                  .map((c) => (
+                    <ItemCard
+                      key={c.id}
+                      icon={<c.icon className="h-5 w-5 text-muted-foreground" />}
+                      name={c.name}
+                      description={c.description}
+                      enabled={c.connected}
+                      onOpen={() => setDetailId(c.id)}
+                      toggle={
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          Built-in
+                        </span>
+                      }
+                      menu={
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              aria-label={`${c.name} options`}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem onClick={() => setDetailId(c.id)}>
+                              <Eye />
+                              View details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => testConnection(c.id)} disabled={testingId === c.id}>
+                              {testingId === c.id ? <Loader2 className="animate-spin" /> : <Zap />}
+                              Test connection
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      }
+                    />
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

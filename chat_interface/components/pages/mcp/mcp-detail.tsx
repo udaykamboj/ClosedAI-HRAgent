@@ -149,6 +149,7 @@ export function McpDetailPanel({
         connection ? (
           <>
             <StatusPill active={connection.connected} />
+            {connection.isBuiltin && <StatusBadge status="neutral">Built-in</StatusBadge>}
             {connection.setupNeeded && (
               <StatusBadge status="warning">Setup needed</StatusBadge>
             )}
@@ -159,7 +160,7 @@ export function McpDetailPanel({
         ) : undefined
       }
       actions={
-        connection ? (
+        connection && !connection.isBuiltin ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -219,7 +220,11 @@ export function McpDetailPanel({
       footer={
         connection ? (
           <div className="flex items-center justify-between gap-3">
-            {connection.setupNeeded ? (
+            {connection.isBuiltin ? (
+              <span className="text-[12px] text-muted-foreground">
+                Product-provided core server
+              </span>
+            ) : connection.setupNeeded ? (
               <Button
                 onClick={() => onSetup(connection)}
                 className="gap-2 border border-amber-500/25 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 hover:text-amber-200"

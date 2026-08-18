@@ -295,7 +295,26 @@ const CANVAS_TOOLS = new Set([
   ...Object.keys(MCP_CANVAS_TOOL_LABELS),
 ])
 
+// Document editing and inspection tools (office-oxide-mcp)
+const DOCUMENT_TOOLS = new Set([
+  'office_fill_pdf_form',
+  'office_overlay_pdf_text',
+  'office_validate',
+  'office_list_pdf_fields',
+  'office_read',
+  'office_diff_documents',
+  'office_check_consistency',
+  'office_export_pdf',
+  'office_analyze_pdf_layout',
+  'office_template_detect',
+  'office_template_fill',
+  'office_template_batch',
+  'get_document_info',
+  'list_formats',
+])
+
 function moduleForTool(name: string): CanvasModule {
+  if (DOCUMENT_TOOLS.has(name)) return 'document_result'
   switch (name) {
     case 'employee_lookup':
       return 'employee_profile'
@@ -539,7 +558,25 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 
   newChat: () => {
-    const { activeId, activeConversation } = get()
+    const { activeId, activeConversation, conversations } = get()
+    // If the active conversation is already an untouched new chat, just reset state
+    if (activeId && activeConversation.length === 0) {
+      const activeMeta = conversations.find((c) => c.id === activeId)
+      if (activeMeta?.title === 'New Chat') {
+        resetConnection(get, set)
+        streamingMessageId = null
+        resetRespondingStep()
+        useCanvas.getState().clear()
+        set({
+          error: null,
+          isRunning: false,
+          activity: [],
+          activityStartedAt: null,
+        })
+        return
+      }
+    }
+
     resetConnection(get, set)
     streamingMessageId = null
     resetRespondingStep()
@@ -552,7 +589,16 @@ export const useChat = create<ChatState>((set, get) => ({
         messagesByChat,
         activeConversation: [],
         activeId: id,
-        conversations: [{ id, title: 'New Chat' }, ...state.conversations],
+        conversations: [
+          { id, title: 'New Chat' },
+          ...state.conversations.filter(
+            (c) =>
+              !(
+                c.title === 'New Chat' &&
+                (messagesByChat[c.id]?.length === 0 || (!messagesByChat[c.id] && c.id !== activeId))
+              ),
+          ),
+        ],
         error: null,
         isRunning: false,
         activity: [],
@@ -725,9 +771,22 @@ function resetRespondingStep() {
 }
 
 // Append a streamed token chunk to the in-progress assistant bubble, creating
-// it on the first delta of the turn.
-function appendStreamingDelta(set: Setter, delta: string) {
-  sawAgentTextThisTurn = true
+// it on the first delta of the turn.  Deltas arrive per-token from the
+// WebSocket and can fire hundreds of times per second.  To avoid exceeding
+// React's maximum update depth we batch them and flush at most once per
+// animation frame (~16 ms).  The buffer is always flushed synchronously when
+// the streaming message is finalized (see finalizeStreaming).
+let _pendingDelta = ''
+let _deltaRafId: ReturnType<typeof requestAnimationFrame> | null = null
+let _deltaPendingSet: Setter | null = null
+
+function _flushDelta() {
+  _deltaRafId = null
+  const batch = _pendingDelta
+  const set = _deltaPendingSet
+  if (!batch || !set) return
+  _pendingDelta = ''
+
   if (!streamingMessageId) {
     const now = new Date()
     const id = newId('assistant')
@@ -735,7 +794,7 @@ function appendStreamingDelta(set: Setter, delta: string) {
     const message: Message = {
       id,
       role: 'assistant',
-      content: delta,
+      content: batch,
       timestamp: now,
       createdAt: now.getTime(),
       reaction: null,
@@ -747,14 +806,38 @@ function appendStreamingDelta(set: Setter, delta: string) {
   const id = streamingMessageId
   set((state) => ({
     activeConversation: state.activeConversation.map((m) =>
-      m.id === id ? { ...m, content: m.content + delta } : m,
+      m.id === id ? { ...m, content: m.content + batch } : m,
     ),
   }))
+}
+
+function appendStreamingDelta(set: Setter, delta: string) {
+  sawAgentTextThisTurn = true
+  _pendingDelta += delta
+  _deltaPendingSet = set
+  if (_deltaRafId == null) {
+    // In SSR/Node environments requestAnimationFrame is unavailable; fall back
+    // to a 30 ms setTimeout which achieves the same batching effect.
+    if (typeof requestAnimationFrame === 'function') {
+      _deltaRafId = requestAnimationFrame(_flushDelta)
+    } else {
+      _deltaRafId = setTimeout(_flushDelta, 30) as unknown as number
+    }
+  }
 }
 
 // Commit the streamed bubble: mark it received and, when the authoritative
 // final text is available, replace the accumulated deltas with it.
 function finalizeStreaming(set: Setter, finalText?: string) {
+  // Flush any buffered tokens before sealing the message.
+  if (_deltaRafId != null) {
+    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(_deltaRafId)
+    else clearTimeout(_deltaRafId as unknown as ReturnType<typeof setTimeout>)
+    _deltaRafId = null
+  }
+  _deltaPendingSet = set
+  _flushDelta()
+
   const id = streamingMessageId
   if (!id) return
   streamingMessageId = null

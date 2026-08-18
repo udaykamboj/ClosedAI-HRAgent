@@ -10,6 +10,7 @@ export type CanvasModule =
   | 'org_chart'
   | 'benefits'
   | 'policy'
+  | 'document_result'
   | 'action_approval'
   | 'json'
 

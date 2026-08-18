@@ -2,8 +2,10 @@
   "mcpServers": {
     "cosmos-db": {
       "transport": "stdio",
-      "command": "${SKILL_ROOT}/server/run.sh",
-      "args": [],
+      "command": "python",
+      "args": [
+        "${SKILL_ROOT}/server/stdio_main.py"
+      ],
       "env": {
         "COSMOS_URI": "${COSMOS_URI}",
         "COSMOS_KEY": "${COSMOS_KEY}",
