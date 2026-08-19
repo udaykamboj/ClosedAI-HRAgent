@@ -33,7 +33,7 @@ Every payload is a single JSON object with exactly three top-level keys:
 - One block per fence. Don't nest JSON objects for multiple blocks in one fence.
 - Valid JSON only — no trailing commas, no comments, double-quoted keys/strings.
 - If a `type` is unrecognized or the JSON is malformed, the canvas falls back to a visible raw/error card instead of crashing — so an occasional miss is non-fatal, but always prefer a real registered type over inventing one.
-- Don't invent new `type` values. If nothing in the catalog fits perfectly, **just use plain markdown text instead of forcing it into a block**. Do NOT use `freeform-card` unless you specifically need a boxed card with an icon and title.
+- Don't invent new `type` values. If nothing in the catalog fits perfectly, **just use plain markdown text instead of forcing it into a block**. Do NOT attempt to create generic cards for text.
 - Compose, don't create bespoke types. A real task's UI (e.g. onboarding, an incident, a review) is usually several blocks stitched together with prose in between, not one custom block.
 
 ## Picking a block
@@ -49,9 +49,9 @@ Skim the category names below, then open `references/block-catalog.md` for the f
 | **forms & input** | field summaries, polls, signature blocks, toggle settings |
 | **directory** | document previews, search results, FAQs, key-value lists |
 | **metrics** | balance meters, spend breakdowns, before/after comparisons, milestones |
-| **general purpose** | `freeform-card`, `stat-strip`, `icon-list`, `link-preview`, `accordion`, `tag-cloud`, `empty-state`, `divider-label`, `custom-list` — the flexible, "could be almost anything" tier |
+| **general purpose** | `stat-strip`, `icon-list`, `link-preview`, `accordion`, `tag-cloud`, `empty-state`, `divider-label`, `custom-list` — the flexible, "could be almost anything" tier |
 
-When in doubt between a specific block and a general-purpose one, prefer the specific block if the data fits its shape — it renders more precisely. If no block fits well, **do not use a block**. Just write plain markdown text outside of any `ui-block` fence. The `freeform-card` should be used sparingly, only when you specifically want a framed card with an icon and title, not as a default catch-all for text.
+When in doubt between a specific block and a general-purpose one, prefer the specific block if the data fits its shape — it renders more precisely. If no block fits well, **do not use a block**. Just write plain markdown text outside of any `ui-block` fence.
 
 ## Customization system
 
@@ -86,7 +86,7 @@ Or, for something with no dedicated block, lean on the general-purpose tier comp
 
 ```
 ​```ui-block
-{"type": "freeform-card", "version": 1, "props": {"icon": "flag", "title": "Comp review — Q3", "tone": "amber", "body": "3 reports pending manager sign-off."}}
+{"type": "alert-banner", "version": 1, "props": {"title": "Comp review — Q3", "severity": "warning", "body": "3 reports pending manager sign-off."}}
 ​```
 
 ​```ui-block
