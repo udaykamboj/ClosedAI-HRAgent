@@ -3,42 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { HR_ACTION_TOOLS } from '@/lib/hr-actions'
 
-// ---------------------------------------------------------------------------
-// UI-block skill: teach the LLM the wire format for emitting structured UI
-// blocks in its markdown output. Loaded once at module startup from the repo
-// assets so we never embed the text in the TypeScript source.
-// ---------------------------------------------------------------------------
-const UI_BLOCKS_DIR = path.resolve(
-  process.cwd(),
-  '..',
-  'agent-ui-blocks-extracted',
-  'agent-ui-blocks',
-)
 
-function loadUiBlockSkill(): string {
-  try {
-    const skillPath = path.join(UI_BLOCKS_DIR, 'SKILL.md')
-    const catalogPath = path.join(UI_BLOCKS_DIR, 'references', 'block-catalog.md')
-    // Strip the YAML frontmatter (lines between the first pair of "---") before
-    // injecting — it's IDE metadata, not LLM-relevant instructions.
-    const rawSkill = fs.readFileSync(skillPath, 'utf-8')
-    const bodyStart = rawSkill.indexOf('\n---', 4) // second closing ---
-    const skillContent = bodyStart >= 0 ? rawSkill.slice(bodyStart + 4).trim() : rawSkill.trim()
-    
-    let catalogContent = ''
-    if (fs.existsSync(catalogPath)) {
-      catalogContent = '\n\n# Block Catalog\n\n' + fs.readFileSync(catalogPath, 'utf-8').trim()
-    }
-
-    return skillContent + catalogContent
-  } catch {
-    // Non-fatal: if the file is missing the agent still works, just without UI blocks.
-    console.warn('[ui-blocks] SKILL.md not found — side canvas will use legacy renderers')
-    return ''
-  }
-}
-
-const UI_BLOCK_SKILL = loadUiBlockSkill()
 
 // Server-side base URL for the HRAgents agent server. Secrets (the LLM API
 // key) only ever live in this Next.js server process — they are never sent to
@@ -328,12 +293,7 @@ HUMAN-IN-THE-LOOP:
 - For other write actions without a dedicated tool, propose the change and ask for confirmation in your reply.
 
 CONFIDENTIALITY:
-- Answer the HR user fully for what they asked; do not volunteer extra sensitive fields they did not request.${UI_BLOCK_SKILL ? `
-
-SIDE CANVAS — UI BLOCKS:
-${UI_BLOCK_SKILL}
-
-For any response that surfaces structured data (employee records, PTO, org charts, policies, approvals, onboarding checklists, schedules, metrics, document summaries, etc.) you MUST emit one or more \`ui-block\` fences using the wire format above. The full block-catalog is at references/block-catalog.md — consult it before choosing a block type. Plain prose answers (greetings, short clarifications) do not need blocks.` : ''}\``
+- Answer the HR user fully for what they asked; do not volunteer extra sensitive fields they did not request.\``
 
 // Response tuning. Low temperature favors accuracy/consistency for HR facts.
 // Overridable via env without code changes.
@@ -472,6 +432,12 @@ export async function POST() {
     // already covers real MCP send tools too.
     client_tools: HR_ACTION_TOOLS,
     max_iterations: 100,
+    webhooks: [
+      {
+        webhook_url: `http://127.0.0.1:3000/api/canvas/webhook`,
+        method: "POST"
+      }
+    ]
   }
 
   try {

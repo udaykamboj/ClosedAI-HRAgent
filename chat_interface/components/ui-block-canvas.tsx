@@ -22,9 +22,10 @@
  *   REGISTRY: Record<string, React.ComponentType<{ props: any }>>
  */
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import ReactMarkdown from "react-markdown"
 import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/components/chat-conversation"
+import { useCanvas } from "@/lib/canvas-store"
 import {
   ListChecks, Mail, Table2, CheckCircle2, Circle, ChevronRight,
   Code2, AlertTriangle, Send, Trash2, Check, X, Clock, User,
@@ -1322,30 +1323,57 @@ export const REGISTRY: Record<string, React.ComponentType<{ props: any }>> = {
 /*  CANVAS RENDERER                                                         */
 /* ---------------------------------------------------------------------- */
 
-export function UiBlockCanvas({ markdown }: { markdown: string }) {
-  const segments = useMemo(() => parseCanvasBlocks(markdown), [markdown])
+export function UiBlockCanvas({ conversationId, markdown }: { conversationId?: string, markdown?: string }) {
+  const [blocks, setBlocks] = useState<any[]>([])
+  const setOpen = useCanvas((s) => s.setOpen)
+
+  useEffect(() => {
+    if (!conversationId) return
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/canvas/state?conversationId=${conversationId}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data.blocks && data.blocks.length > 0) {
+            setBlocks((prev) => {
+              // Only open the canvas if we actually received *new* or different blocks
+              // (simple reference check isn't enough, but for now we just open it when we set it if it changed length)
+              if (prev.length !== data.blocks.length || JSON.stringify(prev) !== JSON.stringify(data.blocks)) {
+                setOpen(true)
+                return data.blocks
+              }
+              return prev
+            })
+          }
+        }
+      } catch (e) {
+        console.error("Failed to fetch canvas state", e)
+      }
+    }, 2000)
+    return () => clearInterval(interval)
+  }, [conversationId, setOpen])
+
+  // Phase A support: If there's no conversationId, or blocks is empty, fall back to markdown parsing for now?
+  // Wait, in Phase A we disconnect Canvas completely from the old path!
+  // The plan said: "Disconnect the Side Canvas frontend from reading the agent's streaming markdown. Wire it up to exclusively read the newly generated Canvas State"
+  // So if blocks are empty, we just show a placeholder or nothing.
+
+  if (blocks.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-neutral-400 text-sm">
+        <p>Waiting for canvas visualization...</p>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3">
-      {segments.map((seg, i) => {
-        if (seg.kind === "prose") {
-          return (
-            <div key={i} className="text-[13px] text-neutral-300 leading-relaxed max-w-none prose prose-invert prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
-              <ReactMarkdown components={MARKDOWN_COMPONENTS} remarkPlugins={MARKDOWN_PLUGINS}>
-                {(seg as ProseSegment).content}
-              </ReactMarkdown>
-            </div>
-          )
-        }
-        const blockSeg = seg as BlockSegment
-        if (blockSeg.error) {
-          return <UnknownBlock key={i} error={blockSeg.error} raw={blockSeg.raw} />
-        }
-        const Component = REGISTRY[blockSeg.data!.type]
+      {blocks.map((block, i) => {
+        const Component = REGISTRY[block.type]
         if (!Component) {
-          return <UnknownBlock key={i} error={`no renderer for "${blockSeg.data!.type}"`} raw={JSON.stringify(blockSeg.data, null, 2)} />
+          return <UnknownBlock key={i} error={`no renderer for "${block.type}"`} raw={JSON.stringify(block, null, 2)} />
         }
-        return <Component key={i} props={blockSeg.data!.props} />
+        return <Component key={i} props={block.props} />
       })}
     </div>
   )

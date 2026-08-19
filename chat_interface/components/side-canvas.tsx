@@ -2,6 +2,7 @@
 
 import { LayoutPanelLeft, PanelRightClose, X } from "lucide-react"
 import { useCanvas } from "@/lib/canvas-store"
+import { useChat } from "@/lib/chat-store"
 import { CanvasModuleRenderer, MODULE_LABEL } from "@/components/canvas-modules"
 import { UiBlockCanvas } from "@/components/ui-block-canvas"
 import { cn } from "@/lib/utils"
@@ -18,6 +19,7 @@ export function SideCanvas() {
   const activeId = useCanvas((s) => s.activeId)
   const setOpen = useCanvas((s) => s.setOpen)
   const select = useCanvas((s) => s.select)
+  const backendConversationId = useChat((s) => s.backendConversationId)
 
   const active = artifacts.find((a) => a.id === activeId) ?? artifacts[0]
 
@@ -73,27 +75,18 @@ export function SideCanvas() {
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {active ? (
-            active.module === 'markdown' ? (
-              <UiBlockCanvas markdown={active.data?.markdown ?? ''} />
-            ) : (
-              <CanvasModuleRenderer artifact={active} />
-            )
+            <CanvasModuleRenderer artifact={active} />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-              <LayoutPanelLeft className="h-8 w-8 text-neutral-700" />
-              <p className="text-[13px] font-medium text-neutral-400">Nothing to review yet</p>
-              <p className="text-[12px] text-neutral-600">
-                Ask about an employee, PTO, benefits, the org chart, or a policy and the result
-                appears here for review.
-              </p>
-            </div>
+            <>
+              <UiBlockCanvas conversationId={backendConversationId ?? undefined} />
+            </>
           )}
         </div>
 
         {/* Footer: read-only notice for data modules. Approval cards carry
             their own actions, so no footer there. Markdown artifacts span
             multiple tools so no single toolName applies. */}
-        {active && active.module !== "action_approval" && active.module !== "markdown" && (
+        {active && active.module !== "action_approval" && (
           <div className="shrink-0 border-t border-white/[0.06] px-4 py-2.5">
             <p className="text-[11px] text-neutral-500">
               Read-only view from <span className="text-neutral-400">{active.toolName}</span>.

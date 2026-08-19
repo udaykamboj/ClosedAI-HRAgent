@@ -13,7 +13,6 @@ export type CanvasModule =
   | 'document_result'
   | 'action_approval'
   | 'json'
-  | 'markdown'
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
 
@@ -45,9 +44,6 @@ interface CanvasState {
   open: boolean
   artifacts: CanvasArtifact[]
   activeId: string | null
-  // Tracks the id of the current turn's markdown artifact so streaming
-  // updates replace it in-place rather than creating a new entry per token.
-  markdownArtifactId: string | null
 
   openArtifact: (a: {
     module: CanvasModule
@@ -62,16 +58,6 @@ interface CanvasState {
     conversationId?: string
   }) => void
   resolveApproval: (id: string, decision: Exclude<ApprovalStatus, 'pending'>) => void
-  /**
-   * Open or update the current-turn markdown canvas artifact.
-   * If called multiple times in the same turn (e.g. streaming + finalize)
-   * it replaces the existing markdown artifact rather than creating a new one.
-   * @param markdown - The full markdown string from the agent reply
-   * @param title - Display title for the canvas tab
-   */
-  openMarkdown: (markdown: string, title?: string) => void
-  /** Reset the markdown artifact id — call at the start of each new turn */
-  resetMarkdown: () => void
   setOpen: (open: boolean) => void
   toggle: () => void
   select: (id: string) => void
@@ -90,37 +76,6 @@ export const useCanvas = create<CanvasState>((set, get) => ({
   open: false,
   artifacts: [],
   activeId: null,
-  markdownArtifactId: null,
-
-  openMarkdown: (markdown: string, title = 'HR Agent') =>
-    set((state) => {
-      const existingId = state.markdownArtifactId
-      if (existingId) {
-        // Update the existing markdown artifact in-place
-        return {
-          artifacts: state.artifacts.map((a) =>
-            a.id === existingId
-              ? { ...a, title, data: { markdown } }
-              : a,
-          ),
-          activeId: existingId,
-          open: true,
-        }
-      }
-      // Create a new markdown artifact for this turn
-      const artifact: CanvasArtifact = {
-        id: newId(),
-        module: 'markdown',
-        toolName: 'agent',
-        title,
-        data: { markdown },
-        createdAt: Date.now(),
-      }
-      const artifacts = [artifact, ...state.artifacts].slice(0, MAX_ARTIFACTS)
-      return { artifacts, activeId: artifact.id, markdownArtifactId: artifact.id, open: true }
-    }),
-
-  resetMarkdown: () => set({ markdownArtifactId: null }),
 
   openArtifact: ({ module, toolName, title, data }) =>
     set((state) => {
@@ -192,5 +147,5 @@ export const useCanvas = create<CanvasState>((set, get) => ({
   setOpen: (open) => set({ open }),
   toggle: () => set((state) => ({ open: !state.open })),
   select: (activeId) => set({ activeId, open: true }),
-  clear: () => set({ artifacts: [], activeId: null, markdownArtifactId: null, open: false }),
+  clear: () => set({ artifacts: [], activeId: null, open: false }),
 }))

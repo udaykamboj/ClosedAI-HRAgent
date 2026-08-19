@@ -482,7 +482,12 @@ export function CanvasModuleRenderer({ artifact }: { artifact: CanvasArtifact })
 }
 
 export const MODULE_LABEL: Record<CanvasArtifact["module"], string> = {
+  employee_profile: "Employee",
+  pto: "PTO",
+  org_chart: "Org Chart",
+  benefits: "Benefits",
+  policy: "Policy",
   document_result: "Document",
   action_approval: "Action",
-  markdown: "Canvas",
+  json: "Code & Data"
 }

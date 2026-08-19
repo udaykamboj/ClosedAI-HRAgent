@@ -7,7 +7,7 @@ description: Render structured, interactive UI (cards, charts, steppers, tables,
 
 A closed-vocabulary system for generating UI inside ordinary markdown. The agent keeps writing markdown as usual; wherever a piece of UI belongs, it drops in a fenced code block tagged `ui-block` containing a small JSON payload. A registry on the frontend maps `type` to a React component and renders it in the side canvas. Everything else in the markdown (headings, prose, lists) renders normally and degrades gracefully anywhere this convention isn't understood.
 
-This skill is the wire format + component catalog for that system — read it before emitting any `ui-block` fence.
+This skill is the wire format + component catalog for that system — read it before emitting any `ui-block` fence. The full catalog of blocks is provided at the end of this document.
 
 ## Wire format
 
@@ -25,7 +25,7 @@ Every payload is a single JSON object with exactly three top-level keys:
 
 | key | required | meaning |
 |---|---|---|
-| `type` | yes | one of the registered block types (see `references/block-catalog.md`) |
+| `type` | yes | one of the registered block types (see Block Catalog below) |
 | `version` | yes | always `1` for this pack — lets the shape evolve later without breaking old output |
 | `props` | yes | the data for that block — shape is type-specific |
 
@@ -38,7 +38,7 @@ Every payload is a single JSON object with exactly three top-level keys:
 
 ## Picking a block
 
-Skim the category names below, then open `references/block-catalog.md` for the full list and a copy-pasteable example `props` payload for every one of the 58 block types.
+Skim the category names below, then refer to the full **Block Catalog** at the end of this document for a copy-pasteable example `props` payload for every one of the block types.
 
 | category | for |
 |---|---|
@@ -96,5 +96,5 @@ Or, for something with no dedicated block, lean on the general-purpose tier comp
 
 ## Reference
 
-- `references/block-catalog.md` — every block type, grouped by category, each with a complete example `props` payload generated directly from the component pack. Open this before emitting any block you haven't used before.
-- `assets/agent-ui-block-pack.jsx` — the actual renderer (parser + component registry + canvas). Not needed to emit blocks, but useful if the user asks to see, modify, or extend the rendering side of this system.
+- **Block Catalog** — provided directly below. Every block type is grouped by category, each with a complete example `props` payload. Review this before emitting any block you haven't used before.
+- `assets/agent-ui-block-pack.jsx` — the actual renderer. Not needed to emit blocks, but useful if the user asks to see, modify, or extend the rendering side of this system.
