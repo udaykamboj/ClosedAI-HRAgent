@@ -18,11 +18,19 @@ const UI_BLOCKS_DIR = path.resolve(
 function loadUiBlockSkill(): string {
   try {
     const skillPath = path.join(UI_BLOCKS_DIR, 'SKILL.md')
+    const catalogPath = path.join(UI_BLOCKS_DIR, 'references', 'block-catalog.md')
     // Strip the YAML frontmatter (lines between the first pair of "---") before
     // injecting — it's IDE metadata, not LLM-relevant instructions.
-    const raw = fs.readFileSync(skillPath, 'utf-8')
-    const bodyStart = raw.indexOf('\n---', 4) // second closing ---
-    return bodyStart >= 0 ? raw.slice(bodyStart + 4).trim() : raw.trim()
+    const rawSkill = fs.readFileSync(skillPath, 'utf-8')
+    const bodyStart = rawSkill.indexOf('\n---', 4) // second closing ---
+    const skillContent = bodyStart >= 0 ? rawSkill.slice(bodyStart + 4).trim() : rawSkill.trim()
+    
+    let catalogContent = ''
+    if (fs.existsSync(catalogPath)) {
+      catalogContent = '\n\n# Block Catalog\n\n' + fs.readFileSync(catalogPath, 'utf-8').trim()
+    }
+
+    return skillContent + catalogContent
   } catch {
     // Non-fatal: if the file is missing the agent still works, just without UI blocks.
     console.warn('[ui-blocks] SKILL.md not found — side canvas will use legacy renderers')
