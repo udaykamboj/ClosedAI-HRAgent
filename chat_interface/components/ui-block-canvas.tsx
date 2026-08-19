@@ -410,10 +410,10 @@ function DonutChart({ props }: { props: any }) {
           </PieChart>
         </ResponsiveContainer>
         <div className="space-y-1.5">
-          {slices.map((s: any, i: number) => (
+          {chartData.map((s: any, i: number) => (
             <div key={i} className="flex items-center gap-2 text-xs">
               <div className="w-2 h-2 rounded-full shrink-0" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
-              <span className="text-neutral-400">{s.name}</span>
+              <span className="text-neutral-400">{s.label || s.name}</span>
               <span className="text-neutral-200 font-medium tabular-nums">{s.value}</span>
             </div>
           ))}
