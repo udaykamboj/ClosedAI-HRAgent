@@ -1336,6 +1336,31 @@ export const REGISTRY: Record<string, React.ComponentType<{ props: any }>> = {
   "empty-state": EmptyState,
   "divider-label": DividerLabel,
   "custom-list": CustomList,
+  
+  // Aliases for block-catalog.md discrepancies
+  "key-value-list": KeyValue,
+  "amount-breakdown": SpendBreakdown,
+  "approval": ApprovalCard,
+  "badge-list": BadgeRow,
+  "code-snippet": CodeBlock,
+  "comment-thread": ChatThread,
+  "comparison-two-column": BeforeAfter,
+  "directory-search-result": SearchResults,
+  "email": EmailPreview,
+  "faq-expandable": FaqBlock,
+  "file-attachment": AttachmentBlock,
+  "form-field-group": FieldSummary,
+  "horizontal-bar-chart": BarChartBlock,
+  "metric-comparison": BeforeAfter,
+  "milestone-tracker": Milestones,
+  "onboarding-checklist": Checklist,
+  "stepper": VerticalStepper,
+  "stepper-horizontal": HorizontalStepper,
+  "summary-card": FreeformCard,
+  "survey-poll": Poll,
+  "table": DataTable,
+  "task-card": FreeformCard,
+  "toggle-settings": ToggleSetting,
 }
 
 /* ---------------------------------------------------------------------- */
