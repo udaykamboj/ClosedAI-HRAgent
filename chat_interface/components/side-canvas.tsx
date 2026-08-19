@@ -3,6 +3,7 @@
 import { LayoutPanelLeft, PanelRightClose, X } from "lucide-react"
 import { useCanvas } from "@/lib/canvas-store"
 import { CanvasModuleRenderer, MODULE_LABEL } from "@/components/canvas-modules"
+import { UiBlockCanvas } from "@/components/ui-block-canvas"
 import { cn } from "@/lib/utils"
 
 /**
@@ -72,7 +73,11 @@ export function SideCanvas() {
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {active ? (
-            <CanvasModuleRenderer artifact={active} />
+            active.module === 'markdown' ? (
+              <UiBlockCanvas markdown={active.data?.markdown ?? ''} />
+            ) : (
+              <CanvasModuleRenderer artifact={active} />
+            )
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <LayoutPanelLeft className="h-8 w-8 text-neutral-700" />
@@ -86,8 +91,9 @@ export function SideCanvas() {
         </div>
 
         {/* Footer: read-only notice for data modules. Approval cards carry
-            their own actions, so no footer there. */}
-        {active && active.module !== "action_approval" && (
+            their own actions, so no footer there. Markdown artifacts span
+            multiple tools so no single toolName applies. */}
+        {active && active.module !== "action_approval" && active.module !== "markdown" && (
           <div className="shrink-0 border-t border-white/[0.06] px-4 py-2.5">
             <p className="text-[11px] text-neutral-500">
               Read-only view from <span className="text-neutral-400">{active.toolName}</span>.

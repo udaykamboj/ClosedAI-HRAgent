@@ -3,6 +3,35 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { HR_ACTION_TOOLS } from '@/lib/hr-actions'
 
+// ---------------------------------------------------------------------------
+// UI-block skill: teach the LLM the wire format for emitting structured UI
+// blocks in its markdown output. Loaded once at module startup from the repo
+// assets so we never embed the text in the TypeScript source.
+// ---------------------------------------------------------------------------
+const UI_BLOCKS_DIR = path.resolve(
+  process.cwd(),
+  '..',
+  'agent-ui-blocks-extracted',
+  'agent-ui-blocks',
+)
+
+function loadUiBlockSkill(): string {
+  try {
+    const skillPath = path.join(UI_BLOCKS_DIR, 'SKILL.md')
+    // Strip the YAML frontmatter (lines between the first pair of "---") before
+    // injecting — it's IDE metadata, not LLM-relevant instructions.
+    const raw = fs.readFileSync(skillPath, 'utf-8')
+    const bodyStart = raw.indexOf('\n---', 4) // second closing ---
+    return bodyStart >= 0 ? raw.slice(bodyStart + 4).trim() : raw.trim()
+  } catch {
+    // Non-fatal: if the file is missing the agent still works, just without UI blocks.
+    console.warn('[ui-blocks] SKILL.md not found — side canvas will use legacy renderers')
+    return ''
+  }
+}
+
+const UI_BLOCK_SKILL = loadUiBlockSkill()
+
 // Server-side base URL for the HRAgents agent server. Secrets (the LLM API
 // key) only ever live in this Next.js server process — they are never sent to
 // the browser. The browser talks to the backend directly only for the
@@ -291,7 +320,12 @@ HUMAN-IN-THE-LOOP:
 - For other write actions without a dedicated tool, propose the change and ask for confirmation in your reply.
 
 CONFIDENTIALITY:
-- Answer the HR user fully for what they asked; do not volunteer extra sensitive fields they did not request.`
+- Answer the HR user fully for what they asked; do not volunteer extra sensitive fields they did not request.${UI_BLOCK_SKILL ? `
+
+SIDE CANVAS — UI BLOCKS:
+${UI_BLOCK_SKILL}
+
+For any response that surfaces structured data (employee records, PTO, org charts, policies, approvals, onboarding checklists, schedules, metrics, document summaries, etc.) you MUST emit one or more \`ui-block\` fences using the wire format above. The full block-catalog is at references/block-catalog.md — consult it before choosing a block type. Plain prose answers (greetings, short clarifications) do not need blocks.` : ''}\``
 
 // Response tuning. Low temperature favors accuracy/consistency for HR facts.
 // Overridable via env without code changes.

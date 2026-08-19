@@ -8,6 +8,7 @@ import type { EventCategory, EventStatus } from './agent-runtime'
 // Leaf store (does not import back into chat-store), so importing the value is
 // cycle-safe. Tool observations feed the right-hand Side Canvas.
 import { useCanvas, type CanvasModule } from './canvas-store'
+import { hasUiBlocks } from '@/components/ui-block-canvas'
 import { HR_ACTION_TOOL_NAMES, actionTitle, actionStepTitle } from './hr-actions'
 
 export type Reaction = 'up' | 'down' | null
@@ -503,6 +504,9 @@ export const useChat = create<ChatState>((set, get) => ({
     sawAgentTextThisTurn = false
     streamingMessageId = null
     resetRespondingStep()
+    // Reset per-turn markdown artifact tracking so a fresh artifact is created
+    // for each turn (not merged into a prior turn's artifact).
+    useCanvas.getState().resetMarkdown()
 
     try {
       const socket = await ensureSocket(get, set)
@@ -1027,6 +1031,11 @@ function handleServerEvent(evt: any, get: Getter, set: Setter) {
         // bubble with the authoritative text instead of appending a duplicate.
         if (streamingMessageId) finalizeStreaming(set, text)
         else appendAssistant(set, text)
+        // Open/update the side canvas if the agent emitted any ui-block fences.
+        // Plain-prose turns leave the canvas closed, per user preference.
+        if (hasUiBlocks(text)) {
+          useCanvas.getState().openMarkdown(text, 'HR Agent')
+        }
       }
     }
     return

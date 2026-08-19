@@ -789,4 +789,5 @@ export const MODULE_LABEL: Record<CanvasArtifact["module"], string> = {
   document_result: "Document",
   action_approval: "Action",
   json: "Data",
+  markdown: "Canvas",
 }
