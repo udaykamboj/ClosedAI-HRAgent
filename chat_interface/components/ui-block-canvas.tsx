@@ -336,7 +336,7 @@ function StatHero({ props }: { props: any }) {
 }
 
 function BarChartBlock({ props }: { props: any }) {
-  const { title, data = [], xKey = "x", yKey = "y" } = props
+  const { title, data = [], xKey = "label", yKey = "value" } = props
   return (
     <BlockShell icon={BarChart3} label="bar-chart · v1">
       {title && <h4 className="text-xs font-medium text-neutral-400 mb-3">{title}</h4>}
@@ -354,7 +354,7 @@ function BarChartBlock({ props }: { props: any }) {
 }
 
 function LineChartBlock({ props }: { props: any }) {
-  const { title, data = [], xKey = "x", yKey = "y" } = props
+  const { title, data = [], xKey = "label", yKey = "value" } = props
   return (
     <BlockShell icon={LineChartIcon} label="line-chart · v1">
       {title && <h4 className="text-xs font-medium text-neutral-400 mb-3">{title}</h4>}
@@ -372,7 +372,7 @@ function LineChartBlock({ props }: { props: any }) {
 }
 
 function AreaChartBlock({ props }: { props: any }) {
-  const { title, data = [], xKey = "x", yKey = "y" } = props
+  const { title, data = [], xKey = "label", yKey = "value" } = props
   return (
     <BlockShell icon={LineChartIcon} label="area-chart · v1">
       {title && <h4 className="text-xs font-medium text-neutral-400 mb-3">{title}</h4>}
@@ -396,15 +396,16 @@ function AreaChartBlock({ props }: { props: any }) {
 }
 
 function DonutChart({ props }: { props: any }) {
-  const { title, slices = [] } = props
+  const { title, slices = [], data = [] } = props
+  const chartData = slices.length ? slices : data
   return (
     <BlockShell icon={PieChartIcon} label="donut-chart · v1">
       {title && <h4 className="text-xs font-medium text-neutral-400 mb-2">{title}</h4>}
       <div className="flex items-center gap-4">
         <ResponsiveContainer width={100} height={100}>
           <PieChart>
-            <Pie data={slices} cx="50%" cy="50%" innerRadius={28} outerRadius={44} dataKey="value" strokeWidth={0}>
-              {slices.map((_: any, i: number) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+            <Pie data={chartData} cx="50%" cy="50%" innerRadius={28} outerRadius={44} dataKey="value" strokeWidth={0}>
+              {chartData.map((_: any, i: number) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
             </Pie>
           </PieChart>
         </ResponsiveContainer>
