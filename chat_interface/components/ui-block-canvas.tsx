@@ -23,6 +23,8 @@
  */
 
 import React, { useState, useMemo } from "react"
+import ReactMarkdown from "react-markdown"
+import { MARKDOWN_COMPONENTS, MARKDOWN_PLUGINS } from "@/components/chat-conversation"
 import {
   ListChecks, Mail, Table2, CheckCircle2, Circle, ChevronRight,
   Code2, AlertTriangle, Send, Trash2, Check, X, Clock, User,
@@ -1095,7 +1097,13 @@ function FreeformCard({ props }: { props: any }) {
       <div className="space-y-2">
         {title && <div className="text-sm font-medium text-neutral-100">{title}</div>}
         {subtitle && <div className="text-xs text-neutral-400">{subtitle}</div>}
-        {body && <div className="text-xs text-neutral-300 leading-relaxed">{body}</div>}
+        {body && (
+          <div className="text-xs text-neutral-300 leading-relaxed max-w-none prose prose-invert prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-sm">
+            <ReactMarkdown components={MARKDOWN_COMPONENTS} remarkPlugins={MARKDOWN_PLUGINS}>
+              {body}
+            </ReactMarkdown>
+          </div>
+        )}
         {actions.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-2">
             {actions.map((a: any, i: number) => (
@@ -1342,9 +1350,11 @@ export function UiBlockCanvas({ markdown }: { markdown: string }) {
       {segments.map((seg, i) => {
         if (seg.kind === "prose") {
           return (
-            <p key={i} className="text-[13px] text-neutral-400 leading-relaxed">
-              {(seg as ProseSegment).content}
-            </p>
+            <div key={i} className="text-[13px] text-neutral-300 leading-relaxed max-w-none prose prose-invert prose-p:my-2 prose-ul:my-2 prose-ol:my-2">
+              <ReactMarkdown components={MARKDOWN_COMPONENTS} remarkPlugins={MARKDOWN_PLUGINS}>
+                {(seg as ProseSegment).content}
+              </ReactMarkdown>
+            </div>
           )
         }
         const blockSeg = seg as BlockSegment
