@@ -288,12 +288,22 @@ function titleForAction(evt: any): string {
   return TOOL_LABELS[toolName] || MCP_CANVAS_TOOL_LABELS[toolName] || `Calling ${toolName}`
 }
 
-// Tools whose results should be surfaced on the Side Canvas: hr-mcp tools
-// with a dedicated module, plus marketplace-integration MCP tools routed
-// through the generic JSON fallback (see MCP_CANVAS_TOOL_LABELS above).
+// Tools whose results should be surfaced on the Side Canvas via legacy modules
 const CANVAS_TOOLS = new Set([
-  ...Object.keys(TOOL_LABELS),
-  ...Object.keys(MCP_CANVAS_TOOL_LABELS),
+  'office_fill_pdf_form',
+  'office_overlay_pdf_text',
+  'office_validate',
+  'office_list_pdf_fields',
+  'office_read',
+  'office_diff_documents',
+  'office_check_consistency',
+  'office_export_pdf',
+  'office_analyze_pdf_layout',
+  'office_template_detect',
+  'office_template_fill',
+  'office_template_batch',
+  'get_document_info',
+  'list_formats',
 ])
 
 // Document editing and inspection tools (office-oxide-mcp)
@@ -315,21 +325,8 @@ const DOCUMENT_TOOLS = new Set([
 ])
 
 function moduleForTool(name: string): CanvasModule {
-  if (DOCUMENT_TOOLS.has(name)) return 'document_result'
-  switch (name) {
-    case 'employee_lookup':
-      return 'employee_profile'
-    case 'pto_balance':
-      return 'pto'
-    case 'org_chart':
-      return 'org_chart'
-    case 'benefits_lookup':
-      return 'benefits'
-    case 'policy_search':
-      return 'policy'
-    default:
-      return 'json'
-  }
+  // The document tools are the only legacy canvas-ingested tools left
+  return 'document_result'
 }
 
 // The MCP observation content is a list of text parts (a "[Tool ... executed.]"
