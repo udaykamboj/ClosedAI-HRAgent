@@ -20,11 +20,12 @@ export type Segment = ProseSegment | BlockSegment
  */
 export function parseCanvasBlocks(markdown: string): Segment[] {
   if (!markdown) return []
-  return extractSegments(markdown).map((seg) => {
-    if (seg.kind === "prose") {
-      return { kind: "prose", content: seg.content } as ProseSegment
-    }
-    
+  
+  console.log(`[${new Date().toISOString()}] parseCanvasBlocks received input (length: ${markdown.length})`, { text: markdown.slice(0, 50) + "..." })
+  
+  return extractSegments(markdown)
+    .filter(seg => seg.kind === "fence") // Strip prose, canvas is blocks-only
+    .map((seg) => {
     // It's a fence. Try to parse it.
     try {
       const data = JSON.parse(seg.content)
