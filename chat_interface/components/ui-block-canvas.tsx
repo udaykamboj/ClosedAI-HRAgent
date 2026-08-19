@@ -42,53 +42,7 @@ import {
 } from "recharts"
 
 /* ---------------------------------------------------------------------- */
-/*  PARSER                                                                 */
-/* ---------------------------------------------------------------------- */
-
-export interface ProseSegment {
-  kind: "prose"
-  content: string
-}
-
-export interface BlockSegment {
-  kind: "block"
-  data?: { type: string; version: number; props: Record<string, any> }
-  error?: string
-  raw?: string
-}
-
-export type Segment = ProseSegment | BlockSegment
-
-export function parseAgentOutput(markdown: string): Segment[] {
-  const fenceRe = /```ui-block\n([\s\S]*?)```/g
-  const segments: Segment[] = []
-  let lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = fenceRe.exec(markdown)) !== null) {
-    const before = markdown.slice(lastIndex, match.index).trim()
-    if (before) segments.push({ kind: "prose", content: before })
-    const raw = match[1].trim()
-    try {
-      const data = JSON.parse(raw)
-      if (!data.type || !data.version || !data.props) {
-        segments.push({ kind: "block", error: "missing type/version/props", raw })
-      } else {
-        segments.push({ kind: "block", data })
-      }
-    } catch {
-      segments.push({ kind: "block", error: "invalid JSON in fence", raw })
-    }
-    lastIndex = fenceRe.lastIndex
-  }
-  const rest = markdown.slice(lastIndex).trim()
-  if (rest) segments.push({ kind: "prose", content: rest })
-  return segments
-}
-
-/** Returns true if markdown contains at least one valid ui-block fence */
-export function hasUiBlocks(markdown: string): boolean {
-  return /```ui-block\n[\s\S]*?```/.test(markdown)
-}
+import { parseCanvasBlocks } from "@/lib/canvas-parser"
 
 /* ---------------------------------------------------------------------- */
 /*  DARK-THEMED BLOCK SHELL (overrides the light-colored original)         */
@@ -1368,7 +1322,7 @@ export const REGISTRY: Record<string, React.ComponentType<{ props: any }>> = {
 /* ---------------------------------------------------------------------- */
 
 export function UiBlockCanvas({ markdown }: { markdown: string }) {
-  const segments = useMemo(() => parseAgentOutput(markdown), [markdown])
+  const segments = useMemo(() => parseCanvasBlocks(markdown), [markdown])
 
   return (
     <div className="space-y-3">

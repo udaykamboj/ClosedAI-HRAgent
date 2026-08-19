@@ -8,7 +8,7 @@ import type { EventCategory, EventStatus } from './agent-runtime'
 // Leaf store (does not import back into chat-store), so importing the value is
 // cycle-safe. Tool observations feed the right-hand Side Canvas.
 import { useCanvas, type CanvasModule } from './canvas-store'
-import { hasUiBlocks } from '@/components/ui-block-canvas'
+import { hasUiBlocks } from '@/lib/canvas-parser'
 import { HR_ACTION_TOOL_NAMES, actionTitle, actionStepTitle } from './hr-actions'
 
 export type Reaction = 'up' | 'down' | null

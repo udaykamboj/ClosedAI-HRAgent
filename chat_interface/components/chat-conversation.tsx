@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm"
 import { ChatComposer } from "@/components/chat-composer"
 import { AgentActivityFeed } from "@/components/agent-activity-feed"
 import { useChat, formatRelativeTime, type Message } from "@/lib/chat-store"
+import { stripUiBlocks } from "@/lib/chat-parser"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -149,8 +150,8 @@ function MessageActions({ message }: { message: Message }) {
   )
 }
 
-const MARKDOWN_PLUGINS = [remarkGfm]
-const MARKDOWN_COMPONENTS: import("react-markdown").Components = {
+export const MARKDOWN_PLUGINS = [remarkGfm]
+export const MARKDOWN_COMPONENTS: import("react-markdown").Components = {
   p: ({ node, ...props }) => {
     const hasCodeChild = (node?.children ?? []).some(
       (child: any) => child.type === "element" && child.tagName === "code",
@@ -228,7 +229,7 @@ export function ChatConversation() {
                     remarkPlugins={MARKDOWN_PLUGINS}
                     components={MARKDOWN_COMPONENTS}
                   >
-                    {message.content}
+                    {stripUiBlocks(message.content)}
                   </ReactMarkdown>
                   <MessageFiles content={message.content} />
                 </div>
